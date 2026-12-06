@@ -1,0 +1,17 @@
+.env
+*.db
+*.db-shm
+*.db-wal
+evals/eval.db*
+evals/eval_inj.db*
+evals/results/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+frontend/node_modules/
+frontend/dist/
+evals/cache/
+InjecAgent/.git-upstream-metadata/
+evals/cache/

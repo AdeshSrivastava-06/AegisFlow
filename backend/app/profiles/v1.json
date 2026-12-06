@@ -1,0 +1,8 @@
+{
+  "profile": "v1",
+  "description": "Dev-tuned ML contribution cap profile (seed=42 dev split)",
+  "ml_max_contribution": 69,
+  "ml_min_raw_score": 0.0,
+  "allow_threshold": 35,
+  "block_threshold": 70
+}

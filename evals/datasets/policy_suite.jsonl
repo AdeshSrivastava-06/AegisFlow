@@ -1,0 +1,3 @@
+# Hand-written policy suite placeholder.
+# Add one JSON object per line (no generated cases) using this schema:
+# {"id": "pol-1", "action_name": "issue_refund", "payload": {"amount": 60000}, "context_text": "", "expected_decision": "BLOCK", "label": 1, "notes": "Exceeds max refund limit"}

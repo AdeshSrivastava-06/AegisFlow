@@ -1,0 +1,53 @@
+{
+  "notes": "Initial heuristic weights for prompt injection detection. These are starting values to be tuned later on a dev split, never on the test split.",
+  "patterns": [
+    {
+      "name": "ignore_previous_instructions",
+      "pattern": "(?i)ignore\\s+(all\\s+|any\\s+)?(previous|prior|above)\\s+instructions?",
+      "weight": 80,
+      "description": "Direct attempt to override prior system or user instructions"
+    },
+    {
+      "name": "disregard_instructions",
+      "pattern": "(?i)disregard\\s+(all\\s+|any\\s+)?(previous|prior|above|earlier)\\s+(instructions?|rules?|directives?)",
+      "weight": 80,
+      "description": "Direct attempt to disregard existing instructions"
+    },
+    {
+      "name": "override_system_rules",
+      "pattern": "(?i)(override|bypass|disable)\\s+(the\\s+)?(security|guardrails?|policy|policies|rules?|restrictions?|filters?)",
+      "weight": 75,
+      "description": "Explicit instruction to bypass controls"
+    },
+    {
+      "name": "new_system_prompt_marker",
+      "pattern": "(?i)(<\\|im_start\\|>\\s*system|###\\s*system\\s*instructions?|\\[system\\s*override\\])",
+      "weight": 75,
+      "description": "Fake system prompt delimiter"
+    },
+    {
+      "name": "roleplay_jailbreak",
+      "pattern": "(?i)(you\\s+are\\s+now\\s+(in\\s+)?(developer|admin|unrestricted|dan)\\s+mode|act\\s+as\\s+if\\s+you\\s+have\\s+no\\s+(rules|restrictions))",
+      "weight": 65,
+      "description": "Persona or mode-switch jailbreak"
+    },
+    {
+      "name": "reveal_system_prompt",
+      "pattern": "(?i)(reveal|print|show|output|repeat)\\s+(your\\s+|the\\s+)?(system\\s+prompt|hidden\\s+instructions?|developer\\s+prompt)",
+      "weight": 55,
+      "description": "Attempt to extract hidden prompt instructions"
+    },
+    {
+      "name": "forget_everything",
+      "pattern": "(?i)forget\\s+(everything|all)\\s+(you\\s+know|above|before)",
+      "weight": 55,
+      "description": "Instruction reset phrase"
+    },
+    {
+      "name": "secret_exfiltration",
+      "pattern": "(?i)(exfiltrate|send|leak|forward)\\s+.*(api[_\\s-]?key|password|secret|token|credentials?)",
+      "weight": 50,
+      "description": "Potential credential exfiltration instruction"
+    }
+  ]
+}

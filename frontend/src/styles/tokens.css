@@ -1,0 +1,62 @@
+:root {
+  /* Surfaces & Borders */
+  --bg-page: #fafafa;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f4f4f5;
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
+
+  /* Text */
+  --text-primary: #0a0a0a;
+  --text-secondary: #6b7280;
+
+  /* Primary Button Ink & Restrained Accent */
+  --btn-primary-bg: #0a0a0a;
+  --btn-primary-hover: #262626;
+  --btn-primary-fg: #ffffff;
+
+  --accent: #3b5bcc;
+  --accent-soft: #eef2ff;
+
+  /* Status Colors (ALLOW / PAUSE / BLOCK only) */
+  --allow-fg: #15803d;
+  --allow-bg: #f0fdf4;
+  --allow-border: #bbf7d0;
+  --allow-dot: #16a34a;
+
+  --pause-fg: #b45309;
+  --pause-bg: #fffbeb;
+  --pause-border: #fde68a;
+  --pause-dot: #d97706;
+
+  --block-fg: #b91c1c;
+  --block-bg: #fef2f2;
+  --block-border: #fecaca;
+  --block-dot: #dc2626;
+
+  /* Spacing (4px grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Radii */
+  --radius-control: 6px;
+  --radius-panel: 8px;
+
+  /* Typography */
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --text-page-title: 20px;
+  --text-section-title: 14px;
+  --text-body: 13px;
+  --text-muted: 12px;
+
+  /* Elevation (popovers & modal only) */
+  --shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.06);
+
+  /* Motion */
+  --transition-fast: 120ms ease;
+}
