@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 import uuid
 from typing import Optional
 from fastapi import HTTPException, status
@@ -8,9 +8,19 @@ from backend.app.database import ensure_utc, utc_now
 from backend.app.models import ApiKey, ApprovalRequest, AuditLog, ExecutionTrace, HoldQueue
 from backend.app.routers.policies import get_merged_policy
 from backend.app.schemas import ApprovalDecideRequest, ApprovalResponse
+from backend.app.services.holds import compute_hold_state
 
 
-def _to_approval_response(approval: ApprovalRequest, trace: ExecutionTrace) -> ApprovalResponse:
+def _to_approval_response(
+    approval: ApprovalRequest,
+    trace: ExecutionTrace,
+    hold: Optional[HoldQueue] = None,
+    now: Optional[datetime] = None,
+) -> ApprovalResponse:
+    hold_status: Optional[str] = None
+    seconds_remaining: Optional[int] = None
+    if hold is not None:
+        hold_status, _released_at, seconds_remaining = compute_hold_state(hold, now=now)
     return ApprovalResponse(
         approval_id=approval.approval_id,
         trace_id=approval.trace_id,
@@ -20,6 +30,8 @@ def _to_approval_response(approval: ApprovalRequest, trace: ExecutionTrace) -> A
         status=approval.status,
         reviewer_note=approval.reviewer_note,
         hold_id=trace.hold_id,
+        hold_status=hold_status,
+        seconds_remaining=seconds_remaining,
         execution_status=trace.execution_status,
         decided_at=ensure_utc(approval.decided_at),
         created_at=ensure_utc(approval.created_at),
@@ -51,7 +63,16 @@ def list_approvals_service(
         query = query.filter(ApprovalRequest.status == approval_status.upper())
 
     rows = query.order_by(ApprovalRequest.created_at.desc()).all()
-    return [_to_approval_response(approval, trace) for approval, trace in rows]
+    now = utc_now()
+    hold_ids = [t.hold_id for _a, t in rows if t.hold_id]
+    hold_by_id: dict[str, HoldQueue] = {}
+    if hold_ids:
+        holds = db.query(HoldQueue).filter(HoldQueue.hold_id.in_(hold_ids)).all()
+        hold_by_id = {h.hold_id: h for h in holds}
+    return [
+        _to_approval_response(approval, trace, hold_by_id.get(trace.hold_id) if trace.hold_id else None, now=now)
+        for approval, trace in rows
+    ]
 
 
 def get_approval_service(
@@ -79,7 +100,13 @@ def get_approval_service(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Approval '{approval_id}' not found",
         )
-    return _to_approval_response(approval, trace)
+    now = utc_now()
+    hold = (
+        db.query(HoldQueue).filter(HoldQueue.hold_id == trace.hold_id).first()
+        if trace.hold_id
+        else None
+    )
+    return _to_approval_response(approval, trace, hold, now=now)
 
 
 def decide_approval_service(
@@ -135,20 +162,26 @@ def decide_approval_service(
 
     if updated == 0:
         if approval.status == target_status:
-            return _to_approval_response(approval, trace)
+            existing_hold = (
+                db.query(HoldQueue).filter(HoldQueue.hold_id == trace.hold_id).first()
+                if trace.hold_id
+                else None
+            )
+            return _to_approval_response(approval, trace, existing_hold, now=utc_now())
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Approval '{approval_id}' is already {approval.status}",
         )
 
     hold_id: Optional[str] = None
+    created_hold: Optional[HoldQueue] = None
     if target_status == "REJECTED":
         trace.execution_status = "CANCELLED"
     elif trace.action_class == "IRREVERSIBLE":
         _, effective_policy, _ = get_merged_policy(db, trace.workspace_id, trace.agent_id)
         hold_id = f"hold_{uuid.uuid4().hex[:14]}"
         expires_at = now + timedelta(seconds=effective_policy.hold_delay_seconds)
-        hold = HoldQueue(
+        created_hold = HoldQueue(
             hold_id=hold_id,
             trace_id=trace.trace_id,
             approval_id=approval.approval_id,
@@ -158,7 +191,7 @@ def decide_approval_service(
             expires_at=expires_at,
             created_at=now,
         )
-        db.add(hold)
+        db.add(created_hold)
         db.flush()
         trace.hold_id = hold_id
         trace.execution_status = "HELD"
@@ -186,4 +219,6 @@ def decide_approval_service(
     db.commit()
     db.refresh(approval)
     db.refresh(trace)
-    return _to_approval_response(approval, trace)
+    if created_hold is not None:
+        db.refresh(created_hold)
+    return _to_approval_response(approval, trace, created_hold, now=now)

@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 import math
 import uuid
 from typing import Optional
@@ -5,6 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from backend.app.auth import enforce_agent_binding
 from backend.app.database import ensure_utc, utc_now
 from backend.app.models import (
     ActionRegistry,
@@ -19,11 +21,13 @@ from backend.app.schemas import (
     ChainResponse,
     ChainRollbackResponse,
     ChainStepResponse,
+    ChainSummaryResponse,
     CompleteRequest,
     CompleteResponse,
     LatencyStats,
     RollbackConfirmResponse,
     RollbackResponse,
+    StatsBucket,
     StatsResponse,
 )
 from backend.app.services.holds import expire_held_items
@@ -876,6 +880,95 @@ def confirm_rollback_service(
     )
 
 
+def _derive_chain_rollback_state(rollback_statuses: list[str], has_failed_step: bool) -> str:
+    meaningful = [s for s in rollback_statuses if s != "SKIPPED"]
+    if not meaningful:
+        return "SKIPPED" if rollback_statuses else "NONE"
+    if all(s in ("NONE", "READY") for s in meaningful):
+        return "FAILED" if has_failed_step else "NONE"
+    if "FAILED" in meaningful:
+        return "FAILED"
+    processed = [
+        s
+        for s in meaningful
+        if s in ("ROLLED_BACK", "COMPENSATED", "HELD_AND_CANCELLED", "IRREVERSIBLE_BLOCKED")
+    ]
+    unprocessed = [s for s in meaningful if s == "READY"]
+    if "IRREVERSIBLE_BLOCKED" in processed:
+        if all(s == "IRREVERSIBLE_BLOCKED" for s in processed) and not unprocessed:
+            return "IRREVERSIBLE_BLOCKED"
+        return "PARTIAL"
+    if unprocessed:
+        return "PARTIAL" if processed else ("FAILED" if has_failed_step else "NONE")
+    unique = set(processed)
+    if len(unique) == 1:
+        return next(iter(unique))
+    return "ROLLED_BACK"
+
+
+def list_chains_service(
+    db: Session,
+    api_key: ApiKey,
+    agent_id: Optional[str] = None,
+    include_eval: bool = False,
+    limit: int = 50,
+) -> list[ChainSummaryResponse]:
+    enforce_agent_binding(api_key, agent_id)
+    effective_agent_id = api_key.bound_agent_id if api_key.role == "agent" else agent_id
+
+    query = db.query(ExecutionTrace).filter(
+        ExecutionTrace.workspace_id == api_key.workspace_id,
+        ExecutionTrace.chain_id.isnot(None),
+    )
+    if effective_agent_id is not None:
+        query = query.filter(ExecutionTrace.agent_id == effective_agent_id)
+    if not include_eval:
+        query = query.filter(ExecutionTrace.is_eval.is_(False))
+
+    traces = query.order_by(ExecutionTrace.created_at.asc(), ExecutionTrace.trace_id.asc()).all()
+    grouped: dict[str, list[ExecutionTrace]] = {}
+    for t in traces:
+        if not t.chain_id:
+            continue
+        grouped.setdefault(t.chain_id, []).append(t)
+
+    summaries: list[ChainSummaryResponse] = []
+    for chain_id, steps in grouped.items():
+        agent_ids: list[str] = []
+        first_at: Optional[datetime] = None
+        last_at: Optional[datetime] = None
+        has_failed = False
+        rollback_statuses: list[str] = []
+
+        for s in steps:
+            if s.agent_id not in agent_ids:
+                agent_ids.append(s.agent_id)
+            ts = ensure_utc(s.created_at)
+            if first_at is None or ts < first_at:
+                first_at = ts
+            if last_at is None or ts > last_at:
+                last_at = ts
+            if s.execution_status == "FAILED":
+                has_failed = True
+            rollback_statuses.append(s.rollback_status)
+
+        summaries.append(
+            ChainSummaryResponse(
+                chain_id=chain_id,
+                agent_id=agent_ids[0],
+                agent_ids=agent_ids,
+                step_count=len(steps),
+                first_at=first_at,
+                last_at=last_at,
+                has_failed_step=has_failed,
+                rollback_state=_derive_chain_rollback_state(rollback_statuses, has_failed),
+            )
+        )
+
+    summaries.sort(key=lambda item: item.last_at, reverse=True)
+    return summaries[:limit]
+
+
 def get_chain_service(db: Session, api_key: ApiKey, chain_id: str) -> ChainResponse:
     query = db.query(ExecutionTrace).filter(
         ExecutionTrace.workspace_id == api_key.workspace_id,
@@ -960,6 +1053,7 @@ def get_stats_service(
     api_key: ApiKey,
     agent_id: Optional[str] = None,
     include_eval: bool = False,
+    window: Optional[str] = None,
 ) -> StatsResponse:
     if api_key.role == "agent":
         if agent_id is not None and agent_id != api_key.bound_agent_id:
@@ -975,11 +1069,38 @@ def get_stats_service(
     if not include_eval:
         query = query.filter(ExecutionTrace.is_eval.is_(False))
 
+    now = utc_now()
+    bucket_step_sec = 0
+    bucket_count = 0
+    start_bucket: Optional[datetime] = None
+
+    if window == "1h":
+        cutoff = now - timedelta(hours=1)
+        query = query.filter(ExecutionTrace.created_at >= cutoff)
+        end_bucket = now.replace(minute=(now.minute // 5) * 5, second=0, microsecond=0)
+        start_bucket = end_bucket - timedelta(minutes=55)
+        bucket_step_sec = 300
+        bucket_count = 12
+    elif window == "24h":
+        cutoff = now - timedelta(hours=24)
+        query = query.filter(ExecutionTrace.created_at >= cutoff)
+        end_bucket = now.replace(minute=0, second=0, microsecond=0)
+        start_bucket = end_bucket - timedelta(hours=23)
+        bucket_step_sec = 3600
+        bucket_count = 24
+
     traces = query.all()
     counts_by_decision: dict[str, int] = {"ALLOW": 0, "PAUSE": 0, "BLOCK": 0}
     counts_by_rollback_status: dict[str, int] = {}
     counts_per_agent: dict[str, int] = {}
     latencies: list[float] = []
+
+    buckets: list[StatsBucket] = []
+    if start_bucket is not None and bucket_count > 0:
+        for i in range(bucket_count):
+            buckets.append(
+                StatsBucket(bucket_start=start_bucket + timedelta(seconds=bucket_step_sec * i))
+            )
 
     for t in traces:
         counts_by_decision[t.decision] = counts_by_decision.get(t.decision, 0) + 1
@@ -987,10 +1108,23 @@ def get_stats_service(
         counts_per_agent[t.agent_id] = counts_per_agent.get(t.agent_id, 0) + 1
         latencies.append(float(t.latency_ms))
 
+        if start_bucket is not None and buckets:
+            t_dt = ensure_utc(t.created_at)
+            idx = max(0, min(bucket_count - 1, int((t_dt - start_bucket).total_seconds() // bucket_step_sec)))
+            bucket = buckets[idx]
+            if t.decision == "ALLOW":
+                bucket.ALLOW += 1
+            elif t.decision == "PAUSE":
+                bucket.PAUSE += 1
+            elif t.decision == "BLOCK":
+                bucket.BLOCK += 1
+            bucket.total += 1
+
     latencies.sort()
     return StatsResponse(
         total_traces=len(traces),
         include_eval=include_eval,
+        window=window,
         counts_by_decision=counts_by_decision,
         counts_by_rollback_status=counts_by_rollback_status,
         counts_per_agent=counts_per_agent,
@@ -998,4 +1132,5 @@ def get_stats_service(
             p50=_percentile(latencies, 50),
             p95=_percentile(latencies, 95),
         ),
+        buckets=buckets,
     )

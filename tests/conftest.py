@@ -28,6 +28,7 @@ else:
 
 os.environ["DEMO_ADMIN_KEY"] = "test-demo-admin-key-001"
 os.environ["AEGIS_ALLOW_EVAL_FLAGS"] = "true"
+os.environ["USE_ML_INJECTION"] = "false"
 
 from backend.app.config import settings
 from backend.app.database import engine

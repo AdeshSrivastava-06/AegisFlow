@@ -1,10 +1,11 @@
 from contextlib import asynccontextmanager
 import time
 from fastapi import Depends, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
-from backend.app.config import settings
+from backend.app.config import parse_allowed_origins, settings
 from backend.app.database import Base, SessionLocal, engine, get_db, utc_now
 from backend.app.ml_detector import get_detector_status, warmup_detector
 from backend.app.routers import (
@@ -12,6 +13,7 @@ from backend.app.routers import (
     actions,
     agents,
     approvals,
+    audit,
     chains,
     evals,
     holds,
@@ -66,6 +68,15 @@ async def add_process_time_header(request: Request, call_next):
     return response
 
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=parse_allowed_origins(settings.ALLOWED_ORIGINS),
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["X-Next-Cursor", "X-Process-Time-Ms"],
+)
+
 app.include_router(keys.router)
 app.include_router(agents.router)
 app.include_router(action_registry.router)
@@ -76,6 +87,7 @@ app.include_router(approvals.router)
 app.include_router(holds.router)
 app.include_router(chains.router)
 app.include_router(stats.router)
+app.include_router(audit.router)
 app.include_router(evals.router)
 
 

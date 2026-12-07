@@ -29,6 +29,29 @@ The repository contains a FastAPI backend, a React + TypeScript dashboard, and s
 
 The default database is SQLite. PostgreSQL can be configured with `DATABASE_URL` and the included `psycopg` driver.
 
+## Quick start
+
+1. Install backend and SDK dependencies from the project root:
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   python -m pip install -r backend/requirements.txt
+   pip install -e ./sdk
+   ```
+2. Copy `.env.example` to `.env`, set `DEMO_ADMIN_KEY`, and run tests:
+   ```powershell
+   Copy-Item .env.example .env
+   python -m pytest -v
+   ```
+3. Start the gateway in terminal 1 and run the SDK end-to-end demo in terminal 2:
+   ```powershell
+   # Terminal 1
+   uvicorn backend.app.main:app --reload
+
+   # Terminal 2
+   python -m scripts.run_demo
+   ```
+
 ## Run locally
 
 Open two terminals from the repository root.
@@ -39,7 +62,7 @@ Open two terminals from the repository root.
 Copy-Item .env.example .env
 ```
 
-Set `DEMO_ADMIN_KEY` in `.env` to a private development key. Keep `.env` local; it is ignored by Git.
+Set `DEMO_ADMIN_KEY` in `.env` to a private development key. Keep `.env` local; it is ignored by Git. Note that `DEMO_ADMIN_KEY` from `.env` is re-activated (`is_active=true`) on every backend startup if it was deactivated.
 
 Install Python dependencies and start the API:
 

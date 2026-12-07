@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Literal, Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -15,6 +15,7 @@ router = APIRouter(prefix="/v1/stats", tags=["stats"])
 def get_stats(
     agent_id: Optional[str] = Query(default=None),
     include_eval: bool = Query(default=False),
+    window: Optional[Literal["1h", "24h"]] = Query(default=None),
     api_key: ApiKey = Depends(get_current_api_key),
     db: Session = Depends(get_db),
 ):
@@ -23,4 +24,5 @@ def get_stats(
         api_key=api_key,
         agent_id=agent_id,
         include_eval=include_eval,
+        window=window,
     )

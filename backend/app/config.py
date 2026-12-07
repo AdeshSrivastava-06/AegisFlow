@@ -23,9 +23,24 @@ class Settings:
     AEGIS_PROFILE: str = os.getenv("AEGIS_PROFILE", "")
     DEFAULT_HOLD_DELAY_SECONDS: int = int(os.getenv("DEFAULT_HOLD_DELAY_SECONDS", "60"))
     AEGIS_ALLOW_EVAL_FLAGS: bool = os.getenv("AEGIS_ALLOW_EVAL_FLAGS", "false").lower() == "true"
+    ALLOWED_ORIGINS: str = os.getenv(
+        "ALLOWED_ORIGINS", "http://127.0.0.1:5173,http://localhost:5173"
+    )
 
 
 settings = Settings()
+
+
+def parse_allowed_origins(raw: str) -> list[str]:
+    """Parse comma-separated CORS origins; wildcards ('*') are never allowed."""
+    origins: list[str] = []
+    for part in raw.split(","):
+        origin = part.strip().rstrip("/")
+        if not origin or origin == "*" or "*" in origin:
+            continue
+        if origin not in origins:
+            origins.append(origin)
+    return origins
 
 
 def apply_named_profile(profile_name: str) -> dict:

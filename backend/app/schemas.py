@@ -186,6 +186,8 @@ class TraceResponse(BaseModel):
     rollback_status: str
     approval_id: Optional[str]
     hold_id: Optional[str]
+    hold_status: Optional[str] = None
+    seconds_remaining: Optional[int] = None
     is_eval: bool
     latency_ms: float
     before_state: Optional[dict[str, Any]] = None
@@ -209,6 +211,8 @@ class ApprovalResponse(BaseModel):
     status: Literal["PENDING", "APPROVED", "REJECTED"]
     reviewer_note: Optional[str] = None
     hold_id: Optional[str] = None
+    hold_status: Optional[str] = None
+    seconds_remaining: Optional[int] = None
     execution_status: Literal[
         "PENDING", "APPROVED", "HELD", "BLOCKED", "SUCCESS", "FAILED", "CANCELLED"
     ]
@@ -223,6 +227,7 @@ class HoldResponse(BaseModel):
     agent_id: str
     action_name: str
     status: Literal["HELD", "READY_TO_EXECUTE", "HELD_AND_CANCELLED", "EXECUTED"]
+    seconds_remaining: int = 0
     expires_at: datetime
     cancelled_at: Optional[datetime] = None
     released_at: Optional[datetime] = None
@@ -290,9 +295,32 @@ class ChainResponse(BaseModel):
     steps: list[ChainStepResponse]
 
 
+class ChainSummaryResponse(BaseModel):
+    chain_id: str
+    agent_id: str
+    agent_ids: list[str]
+    step_count: int
+    first_at: datetime
+    last_at: datetime
+    has_failed_step: bool
+    rollback_state: str
+
+
 class ChainRollbackResponse(BaseModel):
     chain_id: str
     results: list[RollbackResponse]
+
+
+class AuditLogResponse(BaseModel):
+    id: str
+    workspace_id: str
+    trace_id: Optional[str] = None
+    chain_id: Optional[str] = None
+    actor: str
+    event_type: str
+    result: str
+    details: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime
 
 
 class LatencyStats(BaseModel):
@@ -300,13 +328,23 @@ class LatencyStats(BaseModel):
     p95: float
 
 
+class StatsBucket(BaseModel):
+    bucket_start: datetime
+    ALLOW: int = 0
+    PAUSE: int = 0
+    BLOCK: int = 0
+    total: int = 0
+
+
 class StatsResponse(BaseModel):
     total_traces: int
     include_eval: bool
+    window: Optional[str] = None
     counts_by_decision: dict[str, int]
     counts_by_rollback_status: dict[str, int]
     counts_per_agent: dict[str, int]
     latency_ms: LatencyStats
+    buckets: list[StatsBucket] = Field(default_factory=list)
 
 
 class EvalRunResponse(BaseModel):
