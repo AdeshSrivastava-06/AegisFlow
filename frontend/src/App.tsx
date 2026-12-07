@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AgentItem,
   api,
+  ApiError,
   clearStoredAdminKey,
   getStoredAdminKey,
   HealthResponse,
@@ -9,6 +10,7 @@ import {
 } from "./api";
 import { AppShell, NavTab } from "./components/AppShell";
 import { AuthGate } from "./components/AuthGate";
+import { LogoMark } from "./components/LogoMark";
 import { Toast, ToastMessage } from "./components/Toast";
 import { LandingPage } from "./pages/LandingPage";
 import { EvalsTab } from "./tabs/EvalsTab";
@@ -17,6 +19,7 @@ import { LiveGuardTab } from "./tabs/LiveGuardTab";
 import { RollbackTab } from "./tabs/RollbackTab";
 
 type AppRoute = "/" | "/app";
+type AuthStatus = "none" | "checking" | "verified";
 
 function normalizeRoute(pathname: string): AppRoute {
   const cleaned = pathname.replace(/\/+$/, "") || "/";
@@ -28,7 +31,10 @@ function normalizeRoute(pathname: string): AppRoute {
 
 export function App() {
   const [route, setRoute] = useState<AppRoute>(() => normalizeRoute(window.location.pathname));
-  const [hasKey, setHasKey] = useState<boolean>(() => Boolean(getStoredAdminKey()));
+  const [hasStoredKey, setHasStoredKey] = useState<boolean>(() => Boolean(getStoredAdminKey()));
+  const [authStatus, setAuthStatus] = useState<AuthStatus>(() =>
+    getStoredAdminKey() ? "checking" : "none"
+  );
   const [authMessage, setAuthMessage] = useState<string>("");
   const [activeTab, setActiveTab] = useState<NavTab>("live");
   const [agents, setAgents] = useState<AgentItem[]>([]);
@@ -42,6 +48,11 @@ export function App() {
     if (window.location.pathname !== normalized) {
       window.history.pushState(null, "", normalized);
     }
+    const stored = Boolean(getStoredAdminKey());
+    setHasStoredKey(stored);
+    if (normalized === "/app") {
+      setAuthStatus(stored ? "checking" : "none");
+    }
     setRoute(normalized);
     window.scrollTo({ top: 0 });
   }, []);
@@ -52,7 +63,13 @@ export function App() {
       window.history.replaceState(null, "", initial);
     }
     const handlePop = () => {
-      setRoute(normalizeRoute(window.location.pathname));
+      const next = normalizeRoute(window.location.pathname);
+      const stored = Boolean(getStoredAdminKey());
+      setHasStoredKey(stored);
+      if (next === "/app") {
+        setAuthStatus(stored ? "checking" : "none");
+      }
+      setRoute(next);
     };
     window.addEventListener("popstate", handlePop);
     return () => window.removeEventListener("popstate", handlePop);
@@ -68,12 +85,54 @@ export function App() {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      setHasKey(false);
+      setHasStoredKey(false);
+      setAuthStatus("none");
       setAuthMessage("Session key rejected (401). Sign in again.");
-      navigate("/app");
+      if (window.location.pathname !== "/app") {
+        window.history.pushState(null, "", "/app");
+      }
+      setRoute("/app");
     });
     return () => setUnauthorizedHandler(null);
-  }, [navigate]);
+  }, []);
+
+  // Verify any stored sessionStorage key upfront whenever /app opens
+  useEffect(() => {
+    if (route !== "/app" || authStatus !== "checking") return;
+    const stored = getStoredAdminKey();
+    if (!stored) {
+      setHasStoredKey(false);
+      setAuthStatus("none");
+      return;
+    }
+
+    let cancelled = false;
+    api
+      .verifyAdminKey(stored)
+      .then(() => {
+        if (cancelled) return;
+        setHasStoredKey(true);
+        setAuthMessage("");
+        setAuthStatus("verified");
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        clearStoredAdminKey();
+        setHasStoredKey(false);
+        setAuthStatus("none");
+        if (err instanceof ApiError && err.status === 401) {
+          setAuthMessage("Saved session key was rejected (401). Sign in again.");
+        } else if (err instanceof ApiError && err.status === 403) {
+          setAuthMessage("An admin-role API key is required for the dashboard.");
+        } else {
+          setAuthMessage("Could not verify saved session key. Sign in again.");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [route, authStatus]);
 
   const loadShellData = useCallback(async () => {
     try {
@@ -94,32 +153,64 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (route !== "/app" || !hasKey) return;
+    if (route !== "/app" || authStatus !== "verified") return;
     loadShellData();
     const timer = window.setInterval(() => {
       if (!document.hidden) loadShellData();
     }, 8000);
     return () => window.clearInterval(timer);
-  }, [route, hasKey, loadShellData]);
+  }, [route, authStatus, loadShellData]);
 
   function handleSignOut() {
     clearStoredAdminKey();
-    setHasKey(false);
+    setHasStoredKey(false);
+    setAuthStatus("none");
     setAuthMessage("");
   }
 
   if (route === "/") {
-    return <LandingPage onOpenDashboard={() => navigate("/app")} />;
+    return (
+      <LandingPage
+        onOpenDashboard={() => navigate("/app")}
+        hasStoredKey={hasStoredKey}
+        onSignOut={handleSignOut}
+      />
+    );
   }
 
-  if (!hasKey) {
+  if (authStatus === "checking") {
+    return (
+      <div
+        className="relative min-h-screen flex items-center justify-center p-4"
+        style={{ backgroundColor: "var(--bg-page)" }}
+      >
+        <div className="hero-grid-bg pointer-events-none fixed inset-0" aria-hidden="true" />
+        <div
+          className="relative w-full max-w-sm p-6 flex flex-col gap-3"
+          style={{
+            backgroundColor: "var(--bg-surface)",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-panel)",
+          }}
+        >
+          <LogoMark />
+          <p className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
+            Verifying session key...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (authStatus !== "verified") {
     return (
       <AuthGate
         initialMessage={authMessage}
         onBackToLanding={() => navigate("/")}
         onAuthenticated={() => {
+          setHasStoredKey(true);
           setAuthMessage("");
-          setHasKey(true);
+          setAuthStatus("verified");
         }}
       />
     );

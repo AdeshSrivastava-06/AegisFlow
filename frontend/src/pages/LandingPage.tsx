@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
@@ -13,6 +13,8 @@ import {
 
 interface LandingPageProps {
   onOpenDashboard: () => void;
+  hasStoredKey: boolean;
+  onSignOut: () => void;
 }
 
 const HOW_IT_WORKS_STEPS = [
@@ -33,7 +35,22 @@ const HOW_IT_WORKS_STEPS = [
   },
 ];
 
-export function LandingPage({ onOpenDashboard }: LandingPageProps) {
+export function LandingPage({
+  onOpenDashboard,
+  hasStoredKey,
+  onSignOut,
+}: LandingPageProps) {
+  const [navScrolled, setNavScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setNavScrolled(window.scrollY > 8);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   useEffect(() => {
     const sections = Array.from(document.querySelectorAll<HTMLElement>(".reveal-section"));
     if (sections.length === 0) return;
@@ -56,7 +73,7 @@ export function LandingPage({ onOpenDashboard }: LandingPageProps) {
           }
         }
       },
-      { threshold: 0.12 }
+      { threshold: 0.1 }
     );
 
     sections.forEach((el) => observer.observe(el));
@@ -72,15 +89,15 @@ export function LandingPage({ onOpenDashboard }: LandingPageProps) {
 
   return (
     <div className="min-h-screen flex flex-col" style={{ backgroundColor: "var(--bg-page)" }}>
-      {/* Top navigation */}
+      {/* Sticky top nav with hairline border once scrolled */}
       <header
-        className="sticky top-0 z-30 border-b"
+        className="sticky top-0 z-30 transition-colors duration-150"
         style={{
-          backgroundColor: "rgba(255, 255, 255, 0.96)",
-          borderColor: "var(--border)",
+          backgroundColor: navScrolled ? "rgba(255, 255, 255, 0.96)" : "var(--bg-page)",
+          borderBottom: navScrolled ? "1px solid var(--border)" : "1px solid transparent",
         }}
       >
-        <div className="max-w-[1120px] mx-auto px-4 sm:px-6 h-[56px] flex items-center justify-between gap-4">
+        <div className="landing-container h-[64px] flex items-center justify-between gap-4">
           <a
             href="/"
             onClick={(e) => {
@@ -93,7 +110,7 @@ export function LandingPage({ onOpenDashboard }: LandingPageProps) {
             <LogoMark />
           </a>
 
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-3 sm:gap-7">
             <nav className="hidden sm:flex items-center gap-6" aria-label="Landing navigation">
               <a
                 href="#how-it-works"
@@ -119,79 +136,121 @@ export function LandingPage({ onOpenDashboard }: LandingPageProps) {
               </a>
             </nav>
 
-            <Button variant="primary" size="sm" onClick={onOpenDashboard}>
+            {hasStoredKey && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="focus-ring text-[12px] sm:text-[13px] font-medium whitespace-nowrap hover:underline py-1"
+                style={{ color: "var(--text-secondary)", borderRadius: "var(--radius-control)" }}
+              >
+                Sign out
+              </button>
+            )}
+
+            <Button variant="primary" size="nav" onClick={onOpenDashboard} className="whitespace-nowrap">
               <span>Open dashboard</span>
-              <ArrowRight size={14} />
+              <ArrowRight
+                size={14}
+                className="transition-transform duration-150 group-hover:translate-x-[2px]"
+              />
             </Button>
           </div>
         </div>
       </header>
 
-      {/* Hero band with masked grid */}
-      <section className="relative overflow-hidden border-b" style={{ borderColor: "var(--border)" }}>
+      {/* Band 1: Hero (#FAFAFA) */}
+      <section
+        className="relative overflow-hidden border-b"
+        style={{ backgroundColor: "var(--bg-page)", borderColor: "var(--border)" }}
+      >
         <div className="hero-grid-bg pointer-events-none absolute inset-0" aria-hidden="true" />
 
-        <div className="relative max-w-[1120px] mx-auto px-4 sm:px-6 pt-12 pb-14 sm:pt-16 sm:pb-20">
-          <div className="max-w-[760px]">
-            <h1
-              className="font-semibold"
-              style={{
-                fontSize: "var(--text-display)",
-                lineHeight: "var(--leading-display)",
-                letterSpacing: "var(--tracking-display)",
-                color: "var(--text-primary)",
-              }}
-            >
-              Every agent action, checked before it runs.
-            </h1>
+        <div className="relative landing-container pt-12 pb-16 sm:pt-16 lg:pt-24 lg:pb-24">
+          {/* Two-column Hero on 1024px+ */}
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-10 lg:gap-12 items-center">
+            <div className="min-w-0">
+              <div
+                className="text-[12px] font-mono font-medium mb-4"
+                style={{ color: "var(--accent)" }}
+              >
+                AI agent control plane
+              </div>
 
-            <p
-              className="mt-5 text-[15px] sm:text-[17px] leading-relaxed max-w-[650px]"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              AegisFlow sits between AI agents and their tools and decides to allow, pause for
-              approval, or block, and lets you roll back when something goes wrong.
-            </p>
+              <h1
+                className="font-semibold"
+                style={{
+                  fontSize: "var(--text-display)",
+                  lineHeight: "var(--leading-display)",
+                  letterSpacing: "var(--tracking-display)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                Every agent action, checked before it runs.
+              </h1>
 
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Button variant="primary" onClick={onOpenDashboard}>
-                <span>Open dashboard</span>
-                <ArrowRight size={15} />
-              </Button>
-              <Button variant="secondary" onClick={() => scrollToSection("how-it-works")}>
-                See how it works
-              </Button>
+              <p
+                className="mt-5 text-[17px] sm:text-[20px] leading-relaxed max-w-[56ch]"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                AegisFlow sits between AI agents and their tools and decides to allow, pause for
+                approval, or block, and lets you roll back when something goes wrong.
+              </p>
+
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Button variant="primary" size="hero" onClick={onOpenDashboard}>
+                  <span>Open dashboard</span>
+                  <ArrowRight
+                    size={16}
+                    className="transition-transform duration-150 group-hover:translate-x-[2px]"
+                  />
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="hero"
+                  onClick={() => scrollToSection("how-it-works")}
+                >
+                  See how it works
+                </Button>
+              </div>
+
+              <p className="mt-3 text-[12px]" style={{ color: "var(--text-secondary)" }}>
+                Uses your admin API key. No sign-up.
+              </p>
+            </div>
+
+            <div className="min-w-0">
+              <GatewayFlowDiagram />
             </div>
           </div>
 
-          {/* Visual story: flow SVG + tilted real-component preview */}
-          <div className="mt-10 sm:mt-14 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-            <div className="lg:col-span-6 min-w-0">
-              <GatewayFlowDiagram />
-            </div>
-            <div className="lg:col-span-6 min-w-0">
-              <LiveGuardPreview />
-            </div>
+          {/* Wide tilted product mockup below hero */}
+          <div className="mt-14 lg:mt-20">
+            <LiveGuardPreview />
           </div>
         </div>
       </section>
 
-      {/* How it works */}
+      {/* Band 2: How it works (#FFFFFF) */}
       <section
         id="how-it-works"
         className="reveal-section border-b"
         style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border)" }}
       >
-        <div className="max-w-[1120px] mx-auto px-4 sm:px-6 py-12 sm:py-16">
+        <div className="landing-container py-16 lg:py-28">
           <h2
             className="font-semibold"
-            style={{ fontSize: "20px", color: "var(--text-primary)" }}
+            style={{
+              fontSize: "var(--text-section)",
+              lineHeight: "1.15",
+              letterSpacing: "-0.02em",
+              color: "var(--text-primary)",
+            }}
           >
             How it works
           </h2>
 
           <div
-            className="mt-6 grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x border"
+            className="mt-8 grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x border"
             style={{
               borderColor: "var(--border)",
               borderRadius: "var(--radius-panel)",
@@ -201,7 +260,7 @@ export function LandingPage({ onOpenDashboard }: LandingPageProps) {
             {HOW_IT_WORKS_STEPS.map((step) => (
               <div
                 key={step.num}
-                className="p-5 sm:p-6"
+                className="p-6 lg:p-8"
                 style={{ borderColor: "var(--border)" }}
               >
                 <div
@@ -211,13 +270,13 @@ export function LandingPage({ onOpenDashboard }: LandingPageProps) {
                   {step.num}
                 </div>
                 <h3
-                  className="mt-2 text-[15px] font-semibold"
+                  className="mt-2.5 text-[16px] font-semibold"
                   style={{ color: "var(--text-primary)" }}
                 >
                   {step.title}
                 </h3>
                 <p
-                  className="mt-1.5 text-[13px] leading-relaxed"
+                  className="mt-2 text-[14px] leading-relaxed"
                   style={{ color: "var(--text-secondary)" }}
                 >
                   {step.text}
@@ -228,33 +287,38 @@ export function LandingPage({ onOpenDashboard }: LandingPageProps) {
         </div>
       </section>
 
-      {/* Action classes table + honest note */}
+      {/* Band 3: Action classes (#FAFAFA) */}
       <section
         className="reveal-section border-b"
         style={{ backgroundColor: "var(--bg-page)", borderColor: "var(--border)" }}
       >
-        <div className="max-w-[1120px] mx-auto px-4 sm:px-6 py-12 sm:py-16">
+        <div className="landing-container py-16 lg:py-28">
           <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
             <h2
               className="font-semibold"
-              style={{ fontSize: "20px", color: "var(--text-primary)" }}
+              style={{
+                fontSize: "var(--text-section)",
+                lineHeight: "1.15",
+                letterSpacing: "-0.02em",
+                color: "var(--text-primary)",
+              }}
             >
               Action classes
             </h2>
-            <span className="text-[12px]" style={{ color: "var(--text-secondary)" }}>
+            <span className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
               Declared per tool in the action registry
             </span>
           </div>
 
           <div
-            className="mt-5 w-full overflow-x-auto"
+            className="mt-8 w-full overflow-x-auto"
             style={{
               backgroundColor: "var(--bg-surface)",
               border: "1px solid var(--border)",
               borderRadius: "var(--radius-panel)",
             }}
           >
-            <table className="w-full min-w-[600px] border-collapse text-left text-[13px]">
+            <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
               <thead>
                 <tr
                   className="border-b"
@@ -263,16 +327,16 @@ export function LandingPage({ onOpenDashboard }: LandingPageProps) {
                     borderColor: "var(--border)",
                   }}
                 >
-                  <th className="px-4 py-2.5 text-[12px] font-medium" style={{ color: "var(--text-secondary)" }}>
+                  <th className="px-5 py-3 text-[12px] font-medium" style={{ color: "var(--text-secondary)" }}>
                     Class
                   </th>
-                  <th className="px-4 py-2.5 text-[12px] font-medium" style={{ color: "var(--text-secondary)" }}>
+                  <th className="px-5 py-3 text-[12px] font-medium" style={{ color: "var(--text-secondary)" }}>
                     What it is
                   </th>
-                  <th className="px-4 py-2.5 text-[12px] font-medium" style={{ color: "var(--text-secondary)" }}>
+                  <th className="px-5 py-3 text-[12px] font-medium" style={{ color: "var(--text-secondary)" }}>
                     Example
                   </th>
-                  <th className="px-4 py-2.5 text-[12px] font-medium" style={{ color: "var(--text-secondary)" }}>
+                  <th className="px-5 py-3 text-[12px] font-medium" style={{ color: "var(--text-secondary)" }}>
                     What AegisFlow does
                   </th>
                 </tr>
@@ -284,19 +348,19 @@ export function LandingPage({ onOpenDashboard }: LandingPageProps) {
                     className="border-b last:border-b-0"
                     style={{ borderColor: "var(--border)" }}
                   >
-                    <td className="px-4 py-3 whitespace-nowrap align-top">
+                    <td className="px-5 py-4 whitespace-nowrap align-top">
                       <Badge tone={row.tone}>{row.className}</Badge>
                     </td>
-                    <td className="px-4 py-3 align-top" style={{ color: "var(--text-primary)" }}>
+                    <td className="px-5 py-4 align-top" style={{ color: "var(--text-primary)" }}>
                       {row.whatItIs}
                     </td>
                     <td
-                      className="px-4 py-3 whitespace-nowrap align-top font-mono text-[12px]"
+                      className="px-5 py-4 whitespace-nowrap align-top font-mono text-[12px]"
                       style={{ color: "var(--text-secondary)" }}
                     >
                       {row.example}
                     </td>
-                    <td className="px-4 py-3 align-top" style={{ color: "var(--text-secondary)" }}>
+                    <td className="px-5 py-4 align-top" style={{ color: "var(--text-secondary)" }}>
                       {row.whatAegisFlowDoes}
                     </td>
                   </tr>
@@ -306,7 +370,7 @@ export function LandingPage({ onOpenDashboard }: LandingPageProps) {
           </div>
 
           <p
-            className="mt-4 px-4 py-3 text-[13px]"
+            className="mt-5 px-5 py-3.5 text-[13px]"
             style={{
               backgroundColor: "var(--bg-surface)",
               color: "var(--text-secondary)",
@@ -324,66 +388,71 @@ export function LandingPage({ onOpenDashboard }: LandingPageProps) {
         </div>
       </section>
 
-      {/* Proof — display numerals separated by hairline dividers */}
+      {/* Band 4: Proof (#FFFFFF) */}
       <section
         id="proof"
         className="reveal-section border-b"
         style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border)" }}
       >
-        <div className="max-w-[1120px] mx-auto px-4 sm:px-6 py-12 sm:py-16">
+        <div className="landing-container py-16 lg:py-28">
           <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
             <h2
               className="font-semibold"
-              style={{ fontSize: "20px", color: "var(--text-primary)" }}
+              style={{
+                fontSize: "var(--text-section)",
+                lineHeight: "1.15",
+                letterSpacing: "-0.02em",
+                color: "var(--text-primary)",
+              }}
             >
               Measured results
             </h2>
-            <span className="text-[12px]" style={{ color: "var(--text-secondary)" }}>
+            <span className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
               Saved outputs from evals/results/ · synthetic &amp; public test splits separated
             </span>
           </div>
 
           <div
-            className="mt-7 grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x border-t border-b"
+            className="mt-8 grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x border-t border-b"
             style={{ borderColor: "var(--border)" }}
           >
             {LANDING_PROOF_METRICS.map((item, idx) => (
               <div
                 key={item.id}
-                className={`py-7 md:py-8 ${
+                className={`py-8 lg:py-10 ${
                   idx === 0
-                    ? "md:pr-8"
+                    ? "md:pr-10"
                     : idx === 1
-                    ? "md:px-8"
-                    : "md:pl-8"
+                    ? "md:px-10"
+                    : "md:pl-10"
                 }`}
                 style={{ borderColor: "var(--border)" }}
               >
                 <div
                   className="font-semibold tabular-nums"
                   style={{
-                    fontSize: "clamp(2.75rem, 4.2vw, 3.75rem)",
-                    lineHeight: "1.05",
-                    letterSpacing: "-0.03em",
+                    fontSize: "clamp(3rem, 4vw, 4rem)",
+                    lineHeight: "1.03",
+                    letterSpacing: "-0.035em",
                     color: "var(--text-primary)",
                   }}
                 >
                   {item.figure}
                 </div>
                 <div
-                  className="mt-2.5 text-[14px] font-semibold"
+                  className="mt-3 text-[15px] font-semibold"
                   style={{ color: "var(--text-primary)" }}
                 >
                   {item.title}
                 </div>
                 <p
-                  className="mt-1.5 text-[13px] leading-relaxed"
+                  className="mt-2 text-[13px] leading-relaxed"
                   style={{ color: "var(--text-secondary)" }}
                 >
                   {item.detail}
                 </p>
-                <div className="mt-3 pt-2.5 border-t" style={{ borderColor: "var(--border)" }}>
-                  <div className="text-[11px] font-medium" style={{ color: "var(--text-secondary)" }}>
+                <div className="mt-4 pt-3 border-t" style={{ borderColor: "var(--border)" }}>
+                  <div className="text-[12px] font-medium" style={{ color: "var(--text-secondary)" }}>
                     {item.scope}
                   </div>
                   <div
@@ -397,24 +466,27 @@ export function LandingPage({ onOpenDashboard }: LandingPageProps) {
             ))}
           </div>
 
-          <p className="mt-4 text-[12px]" style={{ color: "var(--text-secondary)" }}>
+          <p className="mt-5 text-[12px]" style={{ color: "var(--text-secondary)" }}>
             {LANDING_LATENCY_NOTE.text}{" "}
             <span className="font-mono">{LANDING_LATENCY_NOTE.sourceFile}</span>
           </p>
         </div>
       </section>
 
-      {/* Footer */}
+      {/* Footer (#FAFAFA) */}
       <footer className="mt-auto" style={{ backgroundColor: "var(--bg-page)" }}>
-        <div className="max-w-[1120px] mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" style={{ color: "var(--text-secondary)" }}>
-            <span className="font-medium" style={{ color: "var(--text-primary)" }}>
+        <div className="landing-container py-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]"
+            style={{ color: "var(--text-secondary)" }}
+          >
+            <span className="font-semibold" style={{ color: "var(--text-primary)" }}>
               AegisFlow
             </span>
             <span>Built on open-source models. Runs locally. No paid APIs.</span>
           </div>
 
-          <div className="flex items-center gap-4 text-[12px]">
+          <div className="flex items-center gap-4 text-[13px]">
             <button
               type="button"
               onClick={onOpenDashboard}

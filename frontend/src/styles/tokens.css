@@ -49,17 +49,18 @@
   /* Typography */
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --text-display: clamp(2.25rem, 4.6vw, 4rem);
-  --leading-display: 1.05;
-  --tracking-display: -0.03em;
+  --text-display: clamp(2.25rem, 4vw, 4.75rem);
+  --leading-display: 1.04;
+  --tracking-display: -0.035em;
+  --text-section: clamp(2rem, 2.5vw, 2.5rem);
   --text-page-title: 20px;
   --text-section-title: 14px;
   --text-body: 13px;
   --text-muted: 12px;
 
   /* Grid backdrop */
-  --grid-line: rgba(10, 10, 10, 0.055);
-  --grid-size: 24px;
+  --grid-line: rgba(10, 10, 10, 0.045);
+  --grid-size: 28px;
 
   /* Elevation (popovers & modal only) */
   --shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.06);

@@ -38,8 +38,17 @@ body {
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: var(--grid-size) var(--grid-size);
-  -webkit-mask-image: radial-gradient(ellipse 80% 72% at 50% 24%, #000 35%, transparent 100%);
-  mask-image: radial-gradient(ellipse 80% 72% at 50% 24%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 68% at 50% 18%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(ellipse 85% 68% at 50% 18%, #000 30%, transparent 100%);
+}
+
+.landing-container {
+  width: 100%;
+  max-width: 1440px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: clamp(20px, 4vw, 64px);
+  padding-right: clamp(20px, 4vw, 64px);
 }
 
 .tilted-mockup {
@@ -48,18 +57,24 @@ body {
 
 @media (min-width: 1024px) {
   .tilted-mockup {
-    transform: perspective(1200px) rotateX(3deg) rotateY(-5deg);
+    transform: perspective(1400px) rotateX(2.5deg);
+    transform-origin: center top;
     transition: transform 240ms var(--ease-reveal);
   }
 
   .tilted-mockup:hover {
-    transform: perspective(1200px) rotateX(1deg) rotateY(-2deg);
+    transform: perspective(1400px) rotateX(1deg);
+  }
+
+  .mockup-bottom-fade {
+    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
   }
 }
 
 @keyframes aegis-flow-dash {
   from {
-    stroke-dashoffset: 32;
+    stroke-dashoffset: 36;
   }
   to {
     stroke-dashoffset: 0;
@@ -67,8 +82,8 @@ body {
 }
 
 .flow-dash {
-  stroke-dasharray: 5 5;
-  animation: aegis-flow-dash 2.2s linear infinite;
+  stroke-dasharray: 6 6;
+  animation: aegis-flow-dash 3.2s linear infinite;
 }
 
 .reveal-section {
@@ -82,6 +97,44 @@ body {
 .reveal-section.is-visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+.btn-aegis-primary {
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  border: 1px solid var(--btn-primary-bg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.btn-aegis-primary:hover:not(:disabled) {
+  background-color: #1f1f1f;
+}
+
+.btn-aegis-primary:active:not(:disabled) {
+  background-color: #000000;
+  transform: translateY(0.5px);
+}
+
+.btn-aegis-secondary {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+}
+
+.btn-aegis-secondary:hover:not(:disabled) {
+  background-color: var(--bg-subtle);
+  border-color: #9ca3af;
+}
+
+.btn-aegis-secondary:active:not(:disabled) {
+  background-color: #e4e4e7;
+  transform: translateY(0.5px);
+}
+
+.btn-aegis-danger {
+  background-color: var(--block-bg);
+  color: var(--block-fg);
+  border: 1px solid var(--block-border);
 }
 
 @media (prefers-reduced-motion: reduce) {
