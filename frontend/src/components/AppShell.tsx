@@ -23,6 +23,7 @@ interface AppShellProps {
   health: HealthResponse | null;
   healthError: boolean;
   onSignOut: () => void;
+  onGoHome?: () => void;
   children: React.ReactNode;
 }
 
@@ -35,6 +36,7 @@ export function AppShell({
   health,
   healthError,
   onSignOut,
+  onGoHome,
   children,
 }: AppShellProps) {
   const activeTitle = NAV_ITEMS.find((n) => n.id === activeTab)?.label || "Live Guard";
@@ -54,7 +56,21 @@ export function AppShell({
           className="h-[52px] px-4 flex items-center border-b"
           style={{ borderColor: "var(--border)" }}
         >
-          <LogoMark />
+          {onGoHome ? (
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                onGoHome();
+              }}
+              className="focus-ring inline-flex items-center"
+              style={{ borderRadius: "var(--radius-control)" }}
+            >
+              <LogoMark />
+            </a>
+          ) : (
+            <LogoMark />
+          )}
         </div>
 
         <nav className="flex-1 p-2 flex flex-col gap-0.5" aria-label="Primary navigation">
@@ -106,7 +122,21 @@ export function AppShell({
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="md:hidden">
-                <LogoMark size={16} />
+                {onGoHome ? (
+                  <a
+                    href="/"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onGoHome();
+                    }}
+                    className="focus-ring inline-flex items-center"
+                    style={{ borderRadius: "var(--radius-control)" }}
+                  >
+                    <LogoMark size={16} />
+                  </a>
+                ) : (
+                  <LogoMark size={16} />
+                )}
               </span>
               <h1
                 className="hidden md:block font-semibold"

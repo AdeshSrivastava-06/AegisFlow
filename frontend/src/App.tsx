@@ -10,12 +10,24 @@ import {
 import { AppShell, NavTab } from "./components/AppShell";
 import { AuthGate } from "./components/AuthGate";
 import { Toast, ToastMessage } from "./components/Toast";
+import { LandingPage } from "./pages/LandingPage";
 import { EvalsTab } from "./tabs/EvalsTab";
 import { KeysTestTab } from "./tabs/KeysTestTab";
 import { LiveGuardTab } from "./tabs/LiveGuardTab";
 import { RollbackTab } from "./tabs/RollbackTab";
 
+type AppRoute = "/" | "/app";
+
+function normalizeRoute(pathname: string): AppRoute {
+  const cleaned = pathname.replace(/\/+$/, "") || "/";
+  if (cleaned === "/app" || cleaned.startsWith("/app/")) {
+    return "/app";
+  }
+  return "/";
+}
+
 export function App() {
+  const [route, setRoute] = useState<AppRoute>(() => normalizeRoute(window.location.pathname));
   const [hasKey, setHasKey] = useState<boolean>(() => Boolean(getStoredAdminKey()));
   const [authMessage, setAuthMessage] = useState<string>("");
   const [activeTab, setActiveTab] = useState<NavTab>("live");
@@ -24,6 +36,27 @@ export function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<boolean>(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const navigate = useCallback((target: AppRoute) => {
+    const normalized = normalizeRoute(target);
+    if (window.location.pathname !== normalized) {
+      window.history.pushState(null, "", normalized);
+    }
+    setRoute(normalized);
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  useEffect(() => {
+    const initial = normalizeRoute(window.location.pathname);
+    if (window.location.pathname !== initial) {
+      window.history.replaceState(null, "", initial);
+    }
+    const handlePop = () => {
+      setRoute(normalizeRoute(window.location.pathname));
+    };
+    window.addEventListener("popstate", handlePop);
+    return () => window.removeEventListener("popstate", handlePop);
+  }, []);
 
   const notify = useCallback((text: string, tone: "ok" | "error" = "ok") => {
     const id = Date.now();
@@ -37,9 +70,10 @@ export function App() {
     setUnauthorizedHandler(() => {
       setHasKey(false);
       setAuthMessage("Session key rejected (401). Sign in again.");
+      navigate("/app");
     });
     return () => setUnauthorizedHandler(null);
-  }, []);
+  }, [navigate]);
 
   const loadShellData = useCallback(async () => {
     try {
@@ -60,13 +94,13 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!hasKey) return;
+    if (route !== "/app" || !hasKey) return;
     loadShellData();
     const timer = window.setInterval(() => {
       if (!document.hidden) loadShellData();
     }, 8000);
     return () => window.clearInterval(timer);
-  }, [hasKey, loadShellData]);
+  }, [route, hasKey, loadShellData]);
 
   function handleSignOut() {
     clearStoredAdminKey();
@@ -74,10 +108,15 @@ export function App() {
     setAuthMessage("");
   }
 
+  if (route === "/") {
+    return <LandingPage onOpenDashboard={() => navigate("/app")} />;
+  }
+
   if (!hasKey) {
     return (
       <AuthGate
         initialMessage={authMessage}
+        onBackToLanding={() => navigate("/")}
         onAuthenticated={() => {
           setAuthMessage("");
           setHasKey(true);
@@ -98,6 +137,7 @@ export function App() {
         health={health}
         healthError={healthError}
         onSignOut={handleSignOut}
+        onGoHome={() => navigate("/")}
       >
         {activeTab === "live" && <LiveGuardTab selectedAgent={selectedAgent} onNotify={notify} />}
         {activeTab === "rollback" && <RollbackTab />}

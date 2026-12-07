@@ -32,3 +32,72 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+.hero-grid-bg {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
+  -webkit-mask-image: radial-gradient(ellipse 80% 72% at 50% 24%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 80% 72% at 50% 24%, #000 35%, transparent 100%);
+}
+
+.tilted-mockup {
+  transform: none;
+}
+
+@media (min-width: 1024px) {
+  .tilted-mockup {
+    transform: perspective(1200px) rotateX(3deg) rotateY(-5deg);
+    transition: transform 240ms var(--ease-reveal);
+  }
+
+  .tilted-mockup:hover {
+    transform: perspective(1200px) rotateX(1deg) rotateY(-2deg);
+  }
+}
+
+@keyframes aegis-flow-dash {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.flow-dash {
+  stroke-dasharray: 5 5;
+  animation: aegis-flow-dash 2.2s linear infinite;
+}
+
+.reveal-section {
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity var(--duration-reveal) var(--ease-reveal),
+    transform var(--duration-reveal) var(--ease-reveal);
+}
+
+.reveal-section.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-dash {
+    animation: none;
+  }
+
+  .tilted-mockup,
+  .tilted-mockup:hover {
+    transform: none;
+    transition: none;
+  }
+
+  .reveal-section {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
