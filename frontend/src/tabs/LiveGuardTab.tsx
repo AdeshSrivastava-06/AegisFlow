@@ -11,7 +11,6 @@ import {
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
-import { Select } from "../components/Select";
 import { Table } from "../components/Table";
 import { formatExactUtc, formatRelativeTime } from "../utils/time";
 
@@ -22,8 +21,13 @@ interface LiveGuardTabProps {
 
 export function LiveGuardTab({ selectedAgent, onNotify }: LiveGuardTabProps) {
   const [stats, setStats] = useState<StatsResponse | null>(null);
+  const [statsWindow, setStatsWindow] = useState<"1h" | "24h">("24h");
   const [traces, setTraces] = useState<TraceItem[]>([]);
+  const [extraTraces, setExtraTraces] = useState<TraceItem[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [approvals, setApprovals] = useState<ApprovalItem[]>([]);
+  const [showAllApprovals, setShowAllApprovals] = useState(false);
   const [decisionFilter, setDecisionFilter] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string>("");
@@ -45,17 +49,18 @@ export function LiveGuardTab({ selectedAgent, onNotify }: LiveGuardTabProps) {
   const fetchLive = useCallback(async () => {
     try {
       const agentParam = selectedAgent || undefined;
-      const [statsRes, tracesRes, approvalsRes] = await Promise.all([
-        api.getStats(agentParam),
-        api.getTraces({
+      const [statsRes, tracesPage, approvalsRes] = await Promise.all([
+        api.getStats(agentParam, statsWindow),
+        api.getTracesPage({
           agent_id: agentParam,
           decision: decisionFilter || undefined,
-          limit: 50,
+          limit: 25,
         }),
         api.getApprovals({ agent_id: agentParam, status: "PENDING" }),
       ]);
       setStats(statsRes);
-      setTraces(tracesRes);
+      setTraces(tracesPage.items);
+      setNextCursor((cur) => (extraTraces.length === 0 ? tracesPage.nextCursor : cur));
       setApprovals(approvalsRes);
       setLoadError("");
     } catch (err) {
@@ -64,7 +69,30 @@ export function LiveGuardTab({ selectedAgent, onNotify }: LiveGuardTabProps) {
     } finally {
       setLoading(false);
     }
-  }, [selectedAgent, decisionFilter]);
+  }, [selectedAgent, decisionFilter, statsWindow, extraTraces.length]);
+
+  async function handleLoadMore() {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await api.getTracesPage({
+        agent_id: selectedAgent || undefined,
+        decision: decisionFilter || undefined,
+        limit: 25,
+        cursor: nextCursor,
+      });
+      setExtraTraces((prev) => {
+        const seen = new Set([...traces, ...prev].map((t) => t.trace_id));
+        return [...prev, ...page.items.filter((t) => !seen.has(t.trace_id))];
+      });
+      setNextCursor(page.nextCursor);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return;
+      onNotify(err instanceof Error ? err.message : "Failed to load more traces.", "error");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   const fetchPolicy = useCallback(async () => {
     try {
@@ -82,9 +110,11 @@ export function LiveGuardTab({ selectedAgent, onNotify }: LiveGuardTabProps) {
   }, [selectedAgent]);
 
   useEffect(() => {
+    setExtraTraces([]);
+    setNextCursor(null);
     setLoading(true);
     fetchLive();
-  }, [fetchLive]);
+  }, [selectedAgent, decisionFilter, statsWindow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     fetchPolicy();
@@ -168,41 +198,122 @@ export function LiveGuardTab({ selectedAgent, onNotify }: LiveGuardTabProps) {
   const allowCount = stats?.counts_by_decision?.ALLOW ?? 0;
   const pauseCount = stats?.counts_by_decision?.PAUSE ?? 0;
   const blockCount = stats?.counts_by_decision?.BLOCK ?? 0;
+  const mixTotal = allowCount + pauseCount + blockCount;
+  const allowPct = mixTotal > 0 ? (allowCount / mixTotal) * 100 : 0;
+  const pausePct = mixTotal > 0 ? (pauseCount / mixTotal) * 100 : 0;
+  const blockPct = mixTotal > 0 ? (blockCount / mixTotal) * 100 : 0;
+
+  const visibleApprovals = showAllApprovals ? approvals : approvals.slice(0, 3);
+  const displayedTraces = (() => {
+    if (extraTraces.length === 0) return traces;
+    const seen = new Set(traces.map((t) => t.trace_id));
+    return [...traces, ...extraTraces.filter((t) => !seen.has(t.trace_id))];
+  })();
+
+  const DECISION_CHIPS: Array<{ label: string; value: string }> = [
+    { label: "All", value: "" },
+    { label: "Allow", value: "ALLOW" },
+    { label: "Pause", value: "PAUSE" },
+    { label: "Block", value: "BLOCK" },
+  ];
 
   return (
     <div className="flex flex-col gap-6 min-w-0">
-      {/* 1. Plain single-line summary counts */}
+      {/* 1. Summary counts + thin ALLOW/PAUSE/BLOCK mix bar (1h | 24h) */}
       <div
-        className="px-4 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]"
+        className="px-4 py-3 flex flex-col gap-2.5 text-[13px]"
         style={{
           backgroundColor: "var(--bg-surface)",
           border: "1px solid var(--border)",
           borderRadius: "var(--radius-panel)",
         }}
       >
-        <span className="tabular-nums">
-          <span style={{ color: "var(--text-secondary)" }}>Total </span>
-          <strong className="font-semibold">{stats ? stats.total_traces : "—"}</strong>
-        </span>
-        <span className="tabular-nums">
-          <span style={{ color: "var(--allow-fg)" }}>Allow </span>
-          <strong className="font-semibold">{stats ? allowCount : "—"}</strong>
-        </span>
-        <span className="tabular-nums">
-          <span style={{ color: "var(--pause-fg)" }}>Pause </span>
-          <strong className="font-semibold">{stats ? pauseCount : "—"}</strong>
-        </span>
-        <span className="tabular-nums">
-          <span style={{ color: "var(--block-fg)" }}>Block </span>
-          <strong className="font-semibold">{stats ? blockCount : "—"}</strong>
-        </span>
-        <span className="tabular-nums md:ml-auto" style={{ color: "var(--text-secondary)" }}>
-          Decision latency:{" "}
-          <span style={{ color: "var(--text-primary)" }}>
-            p50 {stats ? `${stats.latency_ms.p50.toFixed(1)} ms` : "—"} / p95{" "}
-            {stats ? `${stats.latency_ms.p95.toFixed(1)} ms` : "—"}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <span className="tabular-nums">
+            <span style={{ color: "var(--text-secondary)" }}>Total </span>
+            <strong className="font-semibold">{stats ? stats.total_traces : "—"}</strong>
           </span>
-        </span>
+          <span className="tabular-nums">
+            <span style={{ color: "var(--allow-fg)" }}>Allow </span>
+            <strong className="font-semibold">{stats ? allowCount : "—"}</strong>
+          </span>
+          <span className="tabular-nums">
+            <span style={{ color: "var(--pause-fg)" }}>Pause </span>
+            <strong className="font-semibold">{stats ? pauseCount : "—"}</strong>
+          </span>
+          <span className="tabular-nums">
+            <span style={{ color: "var(--block-fg)" }}>Block </span>
+            <strong className="font-semibold">{stats ? blockCount : "—"}</strong>
+          </span>
+          <div className="flex items-center gap-3 md:ml-auto flex-wrap">
+            <span className="tabular-nums text-[12px]" style={{ color: "var(--text-secondary)" }}>
+              Latency:{" "}
+              <span style={{ color: "var(--text-primary)" }}>
+                p50 {stats ? `${stats.latency_ms.p50.toFixed(1)} ms` : "—"} / p95{" "}
+                {stats ? `${stats.latency_ms.p95.toFixed(1)} ms` : "—"}
+              </span>
+            </span>
+            <div
+              className="inline-flex items-center p-0.5 text-[12px]"
+              style={{
+                backgroundColor: "var(--bg-page)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-control)",
+              }}
+              role="group"
+              aria-label="Stats window"
+            >
+              {(["1h", "24h"] as const).map((w) => {
+                const active = statsWindow === w;
+                return (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => setStatsWindow(w)}
+                    className="focus-ring px-2 py-0.5 font-medium transition-colors duration-150"
+                    style={{
+                      backgroundColor: active ? "var(--bg-surface)" : "transparent",
+                      color: active ? "var(--text-primary)" : "var(--text-secondary)",
+                      borderRadius: "var(--radius-control)",
+                    }}
+                  >
+                    {w}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Thin segmented mix bar */}
+        <div
+          className="h-1.5 w-full overflow-hidden flex"
+          style={{
+            backgroundColor: "var(--bg-page)",
+            border: "1px solid var(--border)",
+            borderRadius: "9999px",
+          }}
+          aria-label="Decision mix bar"
+          title={
+            mixTotal > 0
+              ? `Allow ${allowPct.toFixed(0)}% · Pause ${pausePct.toFixed(0)}% · Block ${blockPct.toFixed(0)}%`
+              : "No decisions in window"
+          }
+        >
+          {mixTotal > 0 && (
+            <>
+              {allowPct > 0 && (
+                <div style={{ width: `${allowPct}%`, backgroundColor: "var(--allow-fg)" }} />
+              )}
+              {pausePct > 0 && (
+                <div style={{ width: `${pausePct}%`, backgroundColor: "var(--pause-fg)" }} />
+              )}
+              {blockPct > 0 && (
+                <div style={{ width: `${blockPct}%`, backgroundColor: "var(--block-fg)" }} />
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       {loadError && (
@@ -219,12 +330,22 @@ export function LiveGuardTab({ selectedAgent, onNotify }: LiveGuardTabProps) {
         </div>
       )}
 
-      {/* 2. Pending approvals */}
+      {/* 2. Compact pending approvals (max 3 shown by default) */}
       <section className="flex flex-col gap-2.5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
             Pending approvals ({approvals.length})
           </h2>
+          {approvals.length > 3 && (
+            <button
+              type="button"
+              onClick={() => setShowAllApprovals((prev) => !prev)}
+              className="focus-ring text-[12px] font-medium hover:underline"
+              style={{ color: "var(--accent)", borderRadius: "var(--radius-control)" }}
+            >
+              {showAllApprovals ? "Show top 3" : `View all (${approvals.length})`}
+            </button>
+          )}
         </div>
 
         {approvals.length === 0 ? (
@@ -241,7 +362,7 @@ export function LiveGuardTab({ selectedAgent, onNotify }: LiveGuardTabProps) {
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            {approvals.map((apr) => (
+            {visibleApprovals.map((apr) => (
               <div
                 key={apr.approval_id}
                 className="p-3.5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between"
@@ -321,23 +442,32 @@ export function LiveGuardTab({ selectedAgent, onNotify }: LiveGuardTabProps) {
         )}
       </section>
 
-      {/* 3. Recent actions stream */}
+      {/* 3. Recent actions stream (main element) */}
       <section className="flex flex-col gap-2.5 min-w-0">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
             Recent actions
           </h2>
-          <div className="w-full sm:w-44">
-            <Select
-              aria-label="Filter by decision"
-              value={decisionFilter}
-              onChange={(e) => setDecisionFilter(e.target.value)}
-            >
-              <option value="">All decisions</option>
-              <option value="ALLOW">ALLOW</option>
-              <option value="PAUSE">PAUSE</option>
-              <option value="BLOCK">BLOCK</option>
-            </Select>
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by decision">
+            {DECISION_CHIPS.map((chip) => {
+              const active = decisionFilter === chip.value;
+              return (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={() => setDecisionFilter(chip.value)}
+                  className="focus-ring px-2.5 py-1 text-[12px] font-medium transition-colors duration-150"
+                  style={{
+                    backgroundColor: active ? "var(--text-primary)" : "var(--bg-surface)",
+                    color: active ? "#FFFFFF" : "var(--text-secondary)",
+                    border: `1px solid ${active ? "var(--text-primary)" : "var(--border)"}`,
+                    borderRadius: "var(--radius-control)",
+                  }}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -345,10 +475,10 @@ export function LiveGuardTab({ selectedAgent, onNotify }: LiveGuardTabProps) {
           headers={["Time", "Action", "Agent", "Decision", "Risk", "Status", "Trace"]}
           alignRight={[4]}
           loading={loading}
-          isEmpty={traces.length === 0}
+          isEmpty={displayedTraces.length === 0}
           emptyText="No actions recorded yet. Run the demo seed script or send an /evaluate request."
         >
-          {traces.map((tr) => {
+          {displayedTraces.map((tr) => {
             const expanded = Boolean(expandedTraceIds[tr.trace_id]);
             return (
               <React.Fragment key={tr.trace_id}>
@@ -511,6 +641,19 @@ export function LiveGuardTab({ selectedAgent, onNotify }: LiveGuardTabProps) {
             );
           })}
         </Table>
+
+        {nextCursor && (
+          <div className="flex justify-center pt-1">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={loadingMore}
+              onClick={handleLoadMore}
+            >
+              {loadingMore ? "Loading..." : "Load more"}
+            </Button>
+          </div>
+        )}
       </section>
 
       {/* 4. Policy editor (thresholds, velocity limit, hold delay; rules read-only) */}

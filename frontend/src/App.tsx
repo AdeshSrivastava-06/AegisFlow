@@ -231,7 +231,7 @@ export function App() {
         onGoHome={() => navigate("/")}
       >
         {activeTab === "live" && <LiveGuardTab selectedAgent={selectedAgent} onNotify={notify} />}
-        {activeTab === "rollback" && <RollbackTab />}
+        {activeTab === "rollback" && <RollbackTab selectedAgent={selectedAgent} onNotify={notify} />}
         {activeTab === "evals" && <EvalsTab />}
         {activeTab === "keys" && <KeysTestTab />}
       </AppShell>
