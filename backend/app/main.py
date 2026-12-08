@@ -1,12 +1,16 @@
 from contextlib import asynccontextmanager
 import time
 from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.app.config import parse_allowed_origins, settings
 from backend.app.database import Base, SessionLocal, engine, get_db, utc_now
+from backend.app.logging_utils import configure_logging
 from backend.app.ml_detector import get_detector_status, warmup_detector
 from backend.app.routers import (
     action_registry,
@@ -57,14 +61,83 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
+aegis_logger = configure_logging()
+
+
+def _error_payload(status_code: int, code: str, message: str, detail: object) -> dict:
+    return {
+        "error": {
+            "code": code,
+            "status": status_code,
+            "message": message,
+        },
+        "detail": detail,
+    }
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(_request: Request, exc: StarletteHTTPException):
+    code = "payload_too_large" if exc.status_code == 413 else f"http_{exc.status_code}"
+    msg = exc.detail if isinstance(exc.detail, str) else f"HTTP {exc.status_code}"
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=_error_payload(exc.status_code, code, msg, exc.detail),
+        headers=getattr(exc, "headers", None),
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(_request: Request, exc: RequestValidationError):
+    return JSONResponse(
+        status_code=422,
+        content=_error_payload(422, "validation_error", "Request validation failed", exc.errors()),
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    aegis_logger.error(
+        "Unhandled server exception",
+        extra={"method": request.method, "path": request.url.path, "status_code": 500},
+        exc_info=exc,
+    )
+    return JSONResponse(
+        status_code=500,
+        content=_error_payload(500, "internal_error", "Internal server error", "Internal server error"),
+    )
 
 
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):
+    raw_len = request.headers.get("content-length")
+    if raw_len is not None:
+        try:
+            if int(raw_len) > settings.MAX_REQUEST_BODY_BYTES:
+                return JSONResponse(
+                    status_code=413,
+                    content=_error_payload(
+                        413,
+                        "payload_too_large",
+                        f"Request body exceeds limit of {settings.MAX_REQUEST_BODY_BYTES} bytes",
+                        f"Request body exceeds limit of {settings.MAX_REQUEST_BODY_BYTES} bytes",
+                    ),
+                )
+        except ValueError:
+            pass
+
     started = time.perf_counter()
     response = await call_next(request)
     total_ms = (time.perf_counter() - started) * 1000.0
     response.headers["X-Process-Time-Ms"] = f"{total_ms:.3f}"
+    aegis_logger.info(
+        "http_request",
+        extra={
+            "method": request.method,
+            "path": request.url.path,
+            "status_code": response.status_code,
+            "latency_ms": round(total_ms, 3),
+        },
+    )
     return response
 
 

@@ -26,6 +26,10 @@ class Settings:
     ALLOWED_ORIGINS: str = os.getenv(
         "ALLOWED_ORIGINS", "http://127.0.0.1:5173,http://localhost:5173"
     )
+    MAX_PAYLOAD_BYTES: int = int(os.getenv("MAX_PAYLOAD_BYTES", "65536"))
+    MAX_CONTEXT_TEXT_CHARS: int = int(os.getenv("MAX_CONTEXT_TEXT_CHARS", "32768"))
+    MAX_BEFORE_STATE_BYTES: int = int(os.getenv("MAX_BEFORE_STATE_BYTES", "65536"))
+    MAX_REQUEST_BODY_BYTES: int = int(os.getenv("MAX_REQUEST_BODY_BYTES", "262144"))
 
 
 settings = Settings()
@@ -53,6 +57,8 @@ def apply_named_profile(profile_name: str) -> dict:
         settings.ML_MAX_CONTRIBUTION = int(data["ml_max_contribution"])
     if "ml_min_raw_score" in data:
         settings.ML_MIN_RAW_SCORE = float(data["ml_min_raw_score"])
+    if "detector" in data and data["detector"]:
+        settings.DETECTOR = str(data["detector"])
     return data
 
 

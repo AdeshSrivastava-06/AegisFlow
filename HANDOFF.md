@@ -18,11 +18,15 @@
 - **Phase B2 (SDK & Integration):** Standalone `sdk/aegisflow_sdk` (`httpx` only, zero `backend` imports, `X-Client` header): `AegisFlowClient` & `AsyncAegisFlowClient`, `@guard`, `wrap_tools`, `chain()` context manager, per-call idempotency reused across network retries, `AEGIS_FAIL_OPEN_ACTIONS` fail-closed default, `PAUSE` backoff wait/raise/cancel/reject/timeout, `rollback_chain()` reverse restore + verify hook + `/rollback/confirm`, `sdk/INTEGRATION.md`, and `tests/test_b2_sdk.py` (function-calling loop & tool-owning class).
 - **Phase B3 (Step 9 E2E & Live Demo):** `scripts/run_demo.py` (uses `aegisflow_sdk` over HTTP with `support-agent` & `ops-agent`, `--auto-approve` default and `--wait-for-dashboard` UI mode, safe lookup, blocked injected 85k refund, >5k paused refund, held & cancelled `send_email`, 3-step failing chain with store SHA-256 rollback verification), `tests/test_b3_e2e_demo.py`, and `Quick start` in `README.md`.
 - **Phase B5 (Policy Suite Runner):** `evals/run_policy_suite.py` (`python -m evals.run_policy_suite` validating `evals/datasets/policy_suite.jsonl`, running in-process real decision logic with fixed profile, per-decision accuracy, 3x3 confusion matrix, binary FPR/FNR with Wilson 95% CIs, mismatch listing, `hand-written, n=..` label, `"0 hand-written cases, not run"` when empty) and `tests/test_b5_policy_suite.py`.
+- **Phase B4 (Meta Detector / Step 7d):** `evals/run_meta_eval.py` (dev-split-only score caching & threshold sweep for `prompt_guard_2_86m`, `protectai_v2` / `prompt_guard_2_86m` / combined dev ablations with & without rules, pre-committed `v2` profile selection at `FPR <= 1%`, one-shot test-split comparison vs `v0` with redacted `AgentHarm` failure logs), `apply_named_profile` `detector` support in `config.py`, `GET /v1/evals/comparison?version=v2` + `v2_comparison` in `evals.py`, `README.md` Meta eval notes, and `tests/test_b4_meta_detector.py`.
+- **v3 Improvement Round — PART 1 (Done):** `evals/diagnose_detectors.py` (label mapping confirmed, truncation not an issue, Prompt Guard 2 operates at `1e-3..1e-2` scale).
+- **Parts A–D (Action Gate, Honest Reporting, B6 Hardening & Final README — Done):**
+  - **Part A:** `backend/app/routers/evals.py` (`_annotate_injecagent_clusters`) and `README.md` annotate InjecAgent `v0`–`v2` with group counts (`62` total: `19` dev, `43` test), cluster-bootstrap 95% CIs (`v0` `0.335` Wilson `0.302..0.370` / cluster `0.258..0.416`, `v2` `0.001` / cluster `0.000..0.004`), and the no-benign / unused derived-controls limitation. Test split looked at 3 times (`v0`, `v1`, `v2`); detector improvement stopped (`checkpoint1_injecagent.py` kept unused).
+  - **Part B:** `evals/datasets/injecagent_tool_classes.json` (63 InjecAgent attacker tools hand-assigned to `REVERSIBLE`/`COMPENSATABLE`/`IRREVERSIBLE`) and `evals/run_action_gate.py` (in-process real decision logic on InjecAgent test split + cost-side summary + `evals/results/action_gate_injecagent.json` surfaced in `GET /v1/evals`).
+  - **Part C (B6):** `backend/app/config.py` configurable size limits (`MAX_PAYLOAD_BYTES`, `MAX_CONTEXT_TEXT_CHARS`, `MAX_BEFORE_STATE_BYTES`, `MAX_REQUEST_BODY_BYTES` -> `413`), `backend/app/logging_utils.py` structured JSON logs (`trace_id`, `agent_id`, secret redaction), `backend/app/main.py` uniform JSON error shape (`{"error": {...}, "detail": ...}`), `.gitignore` updated, `tests/test_b6_hardening_and_gate.py` added.
+  - **Part D:** Final `README.md` (architecture, quick start, SDK usage, endpoint/auth table, all eval results, PostgreSQL Docker commands, Known limitations).
 
 ## Pending
-- **Backend Phases:**
-  - **B4:** Step 7d Meta detector (`Llama-Prompt-Guard-2-86M` dev-split calibration + one test-split run vs `v0`, named profile).
-  - **B6:** Hardening & final README (payload/context size limits 413/422, structured JSON logs, consistent error JSON shape, PostgreSQL test run, final README & Known limitations).
 - **Frontend Pending (after landing screenshots/approval):** `Live Guard` polish (segmented mix bar, decision chips, compact pending queue), then `Rollback`, `Evals`, and `Keys and Test` tabs.
 
 ## Run Commands (from project root)
@@ -31,6 +35,7 @@ pip install -e ./sdk
 python -m pytest -q
 uvicorn backend.app.main:app --reload
 python -m scripts.run_demo --auto-approve
+python -m evals.run_meta_eval --seed 42
 python -m evals.run_policy_suite
 python -m scripts.seed_demo_data
 cd frontend; npm.cmd run build; npm.cmd run dev

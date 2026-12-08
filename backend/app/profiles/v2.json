@@ -1,0 +1,10 @@
+{
+  "profile": "v2",
+  "description": "Meta Llama-Prompt-Guard-2-86M dev-calibrated profile (max dev recall at FPR <= 1%)",
+  "detector": "prompt_guard_2_86m",
+  "ml_max_contribution": 60,
+  "ml_min_raw_score": 0.7,
+  "allow_threshold": 35,
+  "block_threshold": 70,
+  "selection_rule": "max_dev_recall_at_fpr_le_1pct"
+}
