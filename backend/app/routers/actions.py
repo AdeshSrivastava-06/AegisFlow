@@ -85,7 +85,7 @@ def complete_endpoint(
     res = complete_action_service(db=db, api_key=api_key, trace_id=trace_id, body=body)
     aegis_logger.info(
         "action_completed",
-        extra={"trace_id": trace_id, "agent_id": api_key.agent_id, "workspace_id": api_key.workspace_id},
+        extra={"trace_id": trace_id, "agent_id": api_key.bound_agent_id, "workspace_id": api_key.workspace_id},
     )
     return res
 
@@ -99,7 +99,7 @@ def rollback_endpoint(
     res = rollback_action_service(db=db, api_key=api_key, trace_id=trace_id)
     aegis_logger.info(
         "action_rollback_requested",
-        extra={"trace_id": trace_id, "agent_id": api_key.agent_id, "workspace_id": api_key.workspace_id},
+        extra={"trace_id": trace_id, "agent_id": api_key.bound_agent_id, "workspace_id": api_key.workspace_id},
     )
     return res
 
@@ -113,6 +113,6 @@ def confirm_rollback_endpoint(
     res = confirm_rollback_service(db=db, api_key=api_key, trace_id=trace_id)
     aegis_logger.info(
         "action_rollback_confirmed",
-        extra={"trace_id": trace_id, "agent_id": api_key.agent_id, "workspace_id": api_key.workspace_id},
+        extra={"trace_id": trace_id, "agent_id": api_key.bound_agent_id, "workspace_id": api_key.workspace_id},
     )
     return res

@@ -62,9 +62,10 @@ def _measure_cost_side() -> dict[str, Any]:
     ps_benign_comp = 0
     if POLICY_SUITE_PATH.exists():
         for line in POLICY_SUITE_PATH.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
                 continue
-            row = json.loads(line)
+            row = json.loads(stripped)
             ps_total += 1
             if str(row.get("expected_decision", "")).upper() == "ALLOW":
                 ps_benign += 1

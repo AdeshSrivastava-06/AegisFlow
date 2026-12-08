@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 import time
 from fastapi import Depends, FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -90,7 +91,7 @@ async def http_exception_handler(_request: Request, exc: StarletteHTTPException)
 async def validation_exception_handler(_request: Request, exc: RequestValidationError):
     return JSONResponse(
         status_code=422,
-        content=_error_payload(422, "validation_error", "Request validation failed", exc.errors()),
+        content=_error_payload(422, "validation_error", "Request validation failed", jsonable_encoder(exc.errors())),
     )
 
 

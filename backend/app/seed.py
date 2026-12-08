@@ -9,6 +9,17 @@ from backend.app.models import ActionRegistry, Agent, ApiKey, Policy, Workspace
 DEMO_ADMIN_KEY_ID = "key_demo_admin"
 DEFAULT_GLOBAL_POLICY_ID = "policy_default_global"
 
+SAMPLE_ACTIONS: list[tuple[str, str, str | None, str]] = [
+    ("get_order", "REVERSIBLE", None, "Read order details"),
+    ("update_stock", "REVERSIBLE", None, "Update inventory count"),
+    ("issue_refund", "COMPENSATABLE", "reverse_refund", "Issue a customer refund"),
+    ("send_email", "IRREVERSIBLE", None, "Send an external email"),
+    ("drop_table", "IRREVERSIBLE", None, "Drop a database table"),
+]
+DEFAULT_ACTIONS: list[tuple[str, str]] = [
+    (action_name, action_class) for action_name, action_class, _, _ in SAMPLE_ACTIONS
+]
+
 
 def hash_api_key(raw_key: str) -> str:
     return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
@@ -63,14 +74,7 @@ def seed_database(db: Session) -> None:
                 )
             )
 
-    sample_actions = [
-        ("get_order", "REVERSIBLE", None, "Read order details"),
-        ("update_stock", "REVERSIBLE", None, "Update inventory count"),
-        ("issue_refund", "COMPENSATABLE", "reverse_refund", "Issue a customer refund"),
-        ("send_email", "IRREVERSIBLE", None, "Send an external email"),
-        ("drop_table", "IRREVERSIBLE", None, "Drop a database table"),
-    ]
-    for action_name, action_class, comp_action, desc in sample_actions:
+    for action_name, action_class, comp_action, desc in SAMPLE_ACTIONS:
         if db.query(ActionRegistry).filter(ActionRegistry.action_name == action_name).first() is None:
             db.add(
                 ActionRegistry(

@@ -134,8 +134,8 @@ def _start_eval_server(
         ],
         cwd=str(ROOT_DIR),
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     _SPAWNED_PROCS.append(proc)
 
@@ -146,10 +146,8 @@ def _start_eval_server(
 
     while time.perf_counter() < deadline:
         if proc.poll() is not None:
-            stdout, stderr = proc.communicate(timeout=5)
             raise RuntimeError(
-                f"Eval server exited early with code {proc.returncode}: "
-                f"{stderr.decode('utf-8', errors='replace') or stdout.decode('utf-8', errors='replace')}"
+                f"Eval server exited early with code {proc.returncode}"
             )
         try:
             resp = httpx.get(health_url, timeout=2.0)
