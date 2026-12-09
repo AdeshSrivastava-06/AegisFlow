@@ -72,7 +72,15 @@ export function App() {
       setRoute(next);
     };
     window.addEventListener("popstate", handlePop);
-    return () => window.removeEventListener("popstate", handlePop);
+    const onVisibility = () => {
+      document.body.classList.toggle("tab-hidden", document.hidden);
+    };
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("popstate", handlePop);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   const notify = useCallback((text: string, tone: "ok" | "error" = "ok") => {

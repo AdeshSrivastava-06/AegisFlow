@@ -1,9 +1,10 @@
-import React from "react";
-import { BarChart3, KeyRound, LogOut, RotateCcw, ShieldCheck } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { BarChart3, KeyRound, LogOut, RotateCcw, ShieldCheck, User } from "lucide-react";
 import { AgentItem, HealthResponse } from "../api";
 import { Button } from "./Button";
 import { LogoMark } from "./LogoMark";
 import { Select } from "./Select";
+import { ThemeToggle } from "./ThemeToggle";
 
 export type NavTab = "live" | "rollback" | "evals" | "keys";
 
@@ -41,19 +42,42 @@ export function AppShell({
 }: AppShellProps) {
   const activeTitle = NAV_ITEMS.find((n) => n.id === activeTab)?.label || "Live Guard";
   const connected = !healthError && health?.status === "ok";
+  const [accountOpen, setAccountOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setAccountOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAccountOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [accountOpen]);
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row" style={{ backgroundColor: "var(--bg-page)" }}>
-      {/* Desktop slim left sidebar */}
+    <div
+      className="h-[100dvh] overflow-hidden flex flex-col md:flex-row"
+      style={{ backgroundColor: "var(--bg-page)" }}
+    >
+      {/* Desktop fixed sidebar (Sign out pinned at bottom) */}
       <aside
-        className="hidden md:flex md:flex-col md:w-[220px] md:shrink-0 border-r"
+        className="hidden md:flex md:flex-col md:w-[220px] md:shrink-0 h-full border-r"
         style={{
           backgroundColor: "var(--bg-surface)",
           borderColor: "var(--border)",
         }}
       >
         <div
-          className="h-[52px] px-4 flex items-center border-b"
+          className="h-[52px] shrink-0 px-4 flex items-center border-b"
           style={{ borderColor: "var(--border)" }}
         >
           {onGoHome ? (
@@ -73,7 +97,7 @@ export function AppShell({
           )}
         </div>
 
-        <nav className="flex-1 p-2 flex flex-col gap-0.5" aria-label="Primary navigation">
+        <nav className="flex-1 min-h-0 overflow-y-auto p-2 flex flex-col gap-0.5" aria-label="Primary navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = item.id === activeTab;
@@ -96,7 +120,7 @@ export function AppShell({
           })}
         </nav>
 
-        <div className="p-3 border-t" style={{ borderColor: "var(--border)" }}>
+        <div className="shrink-0 p-3 border-t" style={{ borderColor: "var(--border)" }}>
           <Button
             variant="secondary"
             size="sm"
@@ -109,11 +133,10 @@ export function AppShell({
         </div>
       </aside>
 
-      {/* Main area */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top bar */}
+      {/* Main area (top bar fixed, only content scrolls) */}
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col">
         <header
-          className="sticky top-0 z-20 border-b px-4 py-2 md:h-[52px] md:py-0 flex flex-col gap-2 md:flex-row md:items-center md:justify-between"
+          className="shrink-0 z-20 border-b px-4 py-2 md:h-[52px] md:py-0 flex flex-col gap-2 md:flex-row md:items-center md:justify-between"
           style={{
             backgroundColor: "var(--bg-surface)",
             borderColor: "var(--border)",
@@ -146,7 +169,7 @@ export function AppShell({
               </h1>
             </div>
 
-            {/* Mobile status + sign out */}
+            {/* Mobile status + theme + small account menu */}
             <div className="flex items-center gap-2 md:hidden">
               <span
                 className="inline-flex items-center gap-1.5 text-[12px]"
@@ -161,15 +184,53 @@ export function AppShell({
                 />
                 {connected ? "Connected" : "Offline"}
               </span>
-              <button
-                type="button"
-                onClick={onSignOut}
-                aria-label="Sign out"
-                className="focus-ring min-h-[40px] min-w-[40px] inline-flex items-center justify-center"
-                style={{ color: "var(--text-secondary)", borderRadius: "var(--radius-control)" }}
-              >
-                <LogOut size={16} />
-              </button>
+              <ThemeToggle />
+              <div className="relative" ref={menuRef}>
+                <button
+                  type="button"
+                  onClick={() => setAccountOpen((prev) => !prev)}
+                  aria-label="Account menu"
+                  aria-expanded={accountOpen}
+                  className="focus-ring min-h-[36px] min-w-[36px] inline-flex items-center justify-center"
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    color: "var(--text-secondary)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "var(--radius-control)",
+                  }}
+                >
+                  <User size={16} />
+                </button>
+                {accountOpen && (
+                  <div
+                    className="absolute right-0 mt-1.5 w-40 p-1.5 z-40"
+                    style={{
+                      backgroundColor: "var(--bg-surface)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "var(--radius-control)",
+                      boxShadow: "var(--shadow-popover)",
+                    }}
+                    role="menu"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        onSignOut();
+                      }}
+                      className="focus-ring w-full flex items-center gap-2 px-2.5 py-2 text-[13px] font-medium text-left"
+                      style={{
+                        color: "var(--text-primary)",
+                        borderRadius: "var(--radius-control)",
+                      }}
+                    >
+                      <LogOut size={14} />
+                      <span>Sign out</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
@@ -212,23 +273,28 @@ export function AppShell({
                   : "Offline"}
               </span>
             </div>
+
+            <div className="hidden md:flex">
+              <ThemeToggle />
+            </div>
           </div>
         </header>
 
-        {/* Page title on mobile */}
-        <div className="md:hidden px-4 pt-4">
-          <h1 className="font-semibold" style={{ fontSize: "20px", color: "var(--text-primary)" }}>
-            {activeTitle}
-          </h1>
-        </div>
+        {/* Scrollable content area */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="md:hidden px-4 pt-4">
+            <h1 className="font-semibold" style={{ fontSize: "20px", color: "var(--text-primary)" }}>
+              {activeTitle}
+            </h1>
+          </div>
 
-        {/* Scrollable content */}
-        <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 py-4 md:px-6 md:py-6 pb-24 md:pb-8 min-w-0">
-          {children}
-        </main>
+          <main className="w-full max-w-[1200px] mx-auto px-4 py-4 md:px-6 md:py-6 pb-24 md:pb-8 min-w-0">
+            {children}
+          </main>
+        </div>
       </div>
 
-      {/* Mobile bottom tab bar */}
+      {/* Mobile fixed bottom tab bar */}
       <nav
         className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t flex items-stretch overflow-x-auto"
         style={{

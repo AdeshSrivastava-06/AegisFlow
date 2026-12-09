@@ -40,6 +40,8 @@ export function KeysTestTab({
   const [loadingKeys, setLoadingKeys] = useState(true);
   const [keysError, setKeysError] = useState("");
   const [deactivatingId, setDeactivatingId] = useState("");
+  const [showDeactivated, setShowDeactivated] = useState(false);
+  const [showAllKeys, setShowAllKeys] = useState(false);
 
   // Create agent form
   const [newAgentId, setNewAgentId] = useState("");
@@ -476,68 +478,105 @@ def issue_refund(order_id: str, amount: int):
 
       {/* 2. API Keys List */}
       <section className="flex flex-col gap-2.5 min-w-0">
-        <h2 className="text-[14px] font-semibold">API keys ({keys.length})</h2>
-        {keysError && (
-          <div
-            className="px-4 py-2.5 text-[13px]"
-            style={{
-              backgroundColor: "var(--block-bg)",
-              color: "var(--block-fg)",
-              border: "1px solid var(--block-border)",
-              borderRadius: "var(--radius-panel)",
-            }}
-          >
-            {keysError}
-          </div>
-        )}
+        {(() => {
+          const inactiveCount = keys.filter((k) => !k.is_active).length;
+          const filteredKeys = showDeactivated ? keys : keys.filter((k) => k.is_active);
+          const visibleKeys = showAllKeys ? filteredKeys : filteredKeys.slice(0, 10);
+          return (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-[14px] font-semibold">
+                  API keys ({filteredKeys.length})
+                </h2>
+                <div className="flex flex-wrap items-center gap-3 text-[12px]">
+                  {inactiveCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowDeactivated((prev) => !prev)}
+                      className="focus-ring font-medium hover:underline"
+                      style={{ color: "var(--accent)", borderRadius: "var(--radius-control)" }}
+                    >
+                      {showDeactivated
+                        ? "Hide deactivated"
+                        : `Show deactivated (${inactiveCount})`}
+                    </button>
+                  )}
+                  {filteredKeys.length > 10 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllKeys((prev) => !prev)}
+                      className="focus-ring font-medium hover:underline"
+                      style={{ color: "var(--accent)", borderRadius: "var(--radius-control)" }}
+                    >
+                      {showAllKeys ? "Show 10 recent" : `Show all (${filteredKeys.length})`}
+                    </button>
+                  )}
+                </div>
+              </div>
 
-        {loadingKeys ? (
-          <div
-            className="p-4 text-[13px]"
-            style={{
-              backgroundColor: "var(--bg-surface)",
-              color: "var(--text-secondary)",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-panel)",
-            }}
-          >
-            Loading API keys...
-          </div>
-        ) : keys.length === 0 ? (
-          <div
-            className="p-4 text-[13px]"
-            style={{
-              backgroundColor: "var(--bg-surface)",
-              color: "var(--text-secondary)",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-panel)",
-            }}
-          >
-            No API keys found.
-          </div>
-        ) : (
-          <div
-            className="overflow-x-auto"
-            style={{
-              backgroundColor: "var(--bg-surface)",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-panel)",
-            }}
-          >
-            <table className="w-full text-left border-collapse text-[13px]">
-              <thead>
-                <tr className="border-b" style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}>
-                  <th className="px-3 py-2 font-medium">Name</th>
-                  <th className="px-3 py-2 font-medium">Prefix</th>
-                  <th className="px-3 py-2 font-medium">Role</th>
-                  <th className="px-3 py-2 font-medium">Bound agent</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                  <th className="px-3 py-2 font-medium">Created</th>
-                  <th className="px-3 py-2 font-medium text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {keys.map((k) => (
+              {keysError && (
+                <div
+                  className="px-4 py-2.5 text-[13px]"
+                  style={{
+                    backgroundColor: "var(--block-bg)",
+                    color: "var(--block-fg)",
+                    border: "1px solid var(--block-border)",
+                    borderRadius: "var(--radius-panel)",
+                  }}
+                >
+                  {keysError}
+                </div>
+              )}
+
+              {loadingKeys ? (
+                <div
+                  className="p-4 text-[13px]"
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    color: "var(--text-secondary)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "var(--radius-panel)",
+                  }}
+                >
+                  Loading API keys...
+                </div>
+              ) : visibleKeys.length === 0 ? (
+                <div
+                  className="p-4 text-[13px]"
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    color: "var(--text-secondary)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "var(--radius-panel)",
+                  }}
+                >
+                  {keys.length === 0
+                    ? "No API keys found."
+                    : "No active API keys. Toggle Show deactivated to view inactive keys."}
+                </div>
+              ) : (
+                <div
+                  className="overflow-x-auto"
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "var(--radius-panel)",
+                  }}
+                >
+                  <table className="w-full text-left border-collapse text-[13px]">
+                    <thead>
+                      <tr className="border-b" style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}>
+                        <th className="px-3 py-2 font-medium">Name</th>
+                        <th className="px-3 py-2 font-medium">Prefix</th>
+                        <th className="px-3 py-2 font-medium">Role</th>
+                        <th className="px-3 py-2 font-medium">Bound agent</th>
+                        <th className="px-3 py-2 font-medium">Status</th>
+                        <th className="px-3 py-2 font-medium">Created</th>
+                        <th className="px-3 py-2 font-medium text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleKeys.map((k) => (
                   <tr key={k.id} className="border-b last:border-b-0" style={{ borderColor: "var(--border)" }}>
                     <td className="px-3 py-2 font-medium whitespace-nowrap">{k.name}</td>
                     <td className="px-3 py-2 font-mono text-[12px] whitespace-nowrap">{k.key_prefix}…</td>
@@ -575,8 +614,11 @@ def issue_refund(order_id: str, amount: int):
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
+                </div>
+              )}
+            </>
+          );
+        })()}
       </section>
 
       {/* 3. Snippets (.env + connect in 3 lines) */}

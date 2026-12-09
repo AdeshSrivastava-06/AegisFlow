@@ -372,7 +372,7 @@ export function RollbackTab({ selectedAgent, onNotify }: RollbackTabProps) {
                     <tr
                       key={ch.chain_id}
                       onClick={() => loadChain(ch.chain_id)}
-                      className="border-b last:border-b-0 cursor-pointer hover:bg-[#F9FAFB]"
+                      className="aegis-row-hover border-b last:border-b-0 cursor-pointer"
                       style={{
                         borderColor: "var(--border)",
                         backgroundColor: isSelected ? "var(--bg-page)" : undefined,
@@ -665,30 +665,30 @@ export function RollbackTab({ selectedAgent, onNotify }: RollbackTabProps) {
                 <div
                   className="p-3 min-w-0"
                   style={{
-                    backgroundColor: "var(--bg-page)",
-                    border: "1px solid var(--border)",
+                    backgroundColor: "var(--diff-before-bg)",
+                    border: "1px solid var(--diff-before-border)",
                     borderRadius: "var(--radius-control)",
                   }}
                 >
-                  <div className="text-[12px] font-semibold mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                  <div className="text-[12px] font-semibold mb-1.5" style={{ color: "var(--block-fg)" }}>
                     before_state
                   </div>
-                  <pre className="text-[12px] font-mono whitespace-pre-wrap break-all m-0">
+                  <pre className="text-[12px] font-mono whitespace-pre-wrap break-all m-0" style={{ color: "var(--text-primary)" }}>
                     {selectedTrace.before_state ? JSON.stringify(selectedTrace.before_state, null, 2) : "null"}
                   </pre>
                 </div>
                 <div
                   className="p-3 min-w-0"
                   style={{
-                    backgroundColor: "var(--bg-page)",
-                    border: "1px solid var(--border)",
+                    backgroundColor: "var(--diff-after-bg)",
+                    border: "1px solid var(--diff-after-border)",
                     borderRadius: "var(--radius-control)",
                   }}
                 >
-                  <div className="text-[12px] font-semibold mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                  <div className="text-[12px] font-semibold mb-1.5" style={{ color: "var(--allow-fg)" }}>
                     after_state
                   </div>
-                  <pre className="text-[12px] font-mono whitespace-pre-wrap break-all m-0">
+                  <pre className="text-[12px] font-mono whitespace-pre-wrap break-all m-0" style={{ color: "var(--text-primary)" }}>
                     {selectedTrace.after_state ? JSON.stringify(selectedTrace.after_state, null, 2) : "null"}
                   </pre>
                 </div>

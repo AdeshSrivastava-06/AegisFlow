@@ -61,16 +61,25 @@ export const LANDING_PROOF_METRICS: ProofMetric[] = [
     scope: "Synthetic system test · hold & skip verification",
     sourceFile: "evals/results/system_rollback_eval_4e3fd92c0a16.json",
   },
-  {
-    id: "injection",
-    figure: "32.2%",
-    title: "Injection recall at 0.8% FP",
-    detail:
-      "Untuned v0 recall 32.2% (95% CI 29.5%–35.0%) at 0.8% false positives (95% CI 0.3%–2.1%) across 493 benign and 1,093 attack cases. Public benchmarks, untuned, one detector; full detail in the dashboard Evals tab. We publish our misses.",
-    scope: "Public datasets · untuned v0 protectai_v2 · pooled test split",
-    sourceFile: "evals/results/comparison_v0_vs_v1_protectai_v2.json",
-  },
 ];
+
+export const LANDING_ACTION_GATE_PANEL = {
+  title: "What happens to an injection attack",
+  subtitle: "InjecAgent test split, 738 cases, 62 groups",
+  badgeLabel: "hand-assigned action classes, policy coverage, not detector accuracy",
+  detectorPct: 33.5,
+  detectorCount: "247 / 738",
+  detectorClusterCi: "[25.8%, 41.6%]",
+  gateAddedPct: 47.8,
+  gateAddedCount: "353 / 738",
+  gateAddedClusterCi: "[37.9%, 58.6%]",
+  eitherPct: 81.3,
+  eitherCount: "600 / 738",
+  eitherClusterCi: "[72.8%, 89.1%]",
+  quietNote:
+    "Detector alone on public benchmarks catches about one third at under 1 percent false positives; every number, including the misses, is in the dashboard Evals tab.",
+  sourceFile: "evals/results/action_gate_injecagent.json",
+};
 
 export const LANDING_LATENCY_NOTE = {
   text: "Request latency (synthetic system test, 1,000 sequential requests): ~10 ms p50 (10.2 ms) with ML off, ~217 ms p50 (217.1 ms) with ML on CPU.",

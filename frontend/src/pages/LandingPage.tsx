@@ -5,8 +5,10 @@ import { Button } from "../components/Button";
 import { GatewayFlowDiagram } from "../components/GatewayFlowDiagram";
 import { LiveGuardPreview } from "../components/LiveGuardPreview";
 import { LogoMark } from "../components/LogoMark";
+import { ThemeToggle } from "../components/ThemeToggle";
 import {
   ACTION_CLASS_ROWS,
+  LANDING_ACTION_GATE_PANEL,
   LANDING_LATENCY_NOTE,
   LANDING_PROOF_METRICS,
 } from "../data/landingProof";
@@ -93,7 +95,7 @@ export function LandingPage({
       <header
         className="sticky top-0 z-30 transition-colors duration-150"
         style={{
-          backgroundColor: navScrolled ? "rgba(255, 255, 255, 0.96)" : "var(--bg-page)",
+          backgroundColor: navScrolled ? "var(--nav-scrolled-bg)" : "var(--bg-page)",
           borderBottom: navScrolled ? "1px solid var(--border)" : "1px solid transparent",
         }}
       >
@@ -136,6 +138,7 @@ export function LandingPage({
               </a>
             </nav>
 
+            <ThemeToggle />
             {hasStoredKey && (
               <button
                 type="button"
@@ -413,19 +416,13 @@ export function LandingPage({
           </div>
 
           <div
-            className="mt-8 grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x border-t border-b"
+            className="mt-8 grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x border-t border-b"
             style={{ borderColor: "var(--border)" }}
           >
             {LANDING_PROOF_METRICS.map((item, idx) => (
               <div
                 key={item.id}
-                className={`py-8 lg:py-10 ${
-                  idx === 0
-                    ? "md:pr-10"
-                    : idx === 1
-                    ? "md:px-10"
-                    : "md:pl-10"
-                }`}
+                className={`py-8 lg:py-10 ${idx === 0 ? "md:pr-10" : "md:pl-10"}`}
                 style={{ borderColor: "var(--border)" }}
               >
                 <div
@@ -464,6 +461,118 @@ export function LandingPage({
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Wide panel: What happens to an injection attack */}
+          <div
+            className="mt-6 p-6 lg:p-8 flex flex-col gap-4"
+            style={{
+              backgroundColor: "var(--bg-page)",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-panel)",
+            }}
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <h3 className="text-[16px] font-semibold" style={{ color: "var(--text-primary)" }}>
+                  {LANDING_ACTION_GATE_PANEL.title}
+                </h3>
+                <p className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
+                  {LANDING_ACTION_GATE_PANEL.subtitle}
+                </p>
+              </div>
+              <span
+                className="px-2.5 py-1 text-[11px] font-medium"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  color: "var(--text-secondary)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-control)",
+                }}
+              >
+                {LANDING_ACTION_GATE_PANEL.badgeLabel}
+              </span>
+            </div>
+
+            {/* Horizontal stacked bar */}
+            <div
+              className="h-4 w-full overflow-hidden flex"
+              style={{
+                backgroundColor: "var(--bg-surface)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-control)",
+              }}
+              role="img"
+              aria-label={`Detector alone ${LANDING_ACTION_GATE_PANEL.detectorPct}%, added by action gate ${LANDING_ACTION_GATE_PANEL.gateAddedPct}%, total ${LANDING_ACTION_GATE_PANEL.eitherPct}%`}
+            >
+              <div
+                style={{
+                  width: `${LANDING_ACTION_GATE_PANEL.detectorPct}%`,
+                  backgroundColor: "var(--text-primary)",
+                }}
+                title={`Detector alone: ${LANDING_ACTION_GATE_PANEL.detectorPct}%`}
+              />
+              <div
+                style={{
+                  width: `${LANDING_ACTION_GATE_PANEL.gateAddedPct}%`,
+                  backgroundColor: "var(--pause-dot)",
+                }}
+                title={`Added by action gate: ${LANDING_ACTION_GATE_PANEL.gateAddedPct}%`}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[12px] tabular-nums">
+              <div className="flex flex-col gap-0.5">
+                <div className="flex items-center gap-2">
+                  <span
+                    className="inline-block w-2.5 h-2.5 rounded-sm"
+                    style={{ backgroundColor: "var(--text-primary)" }}
+                  />
+                  <span className="font-semibold" style={{ color: "var(--text-primary)" }}>
+                    Detector alone: {LANDING_ACTION_GATE_PANEL.detectorPct}%
+                  </span>
+                </div>
+                <span style={{ color: "var(--text-secondary)" }}>
+                  {LANDING_ACTION_GATE_PANEL.detectorCount} · ClusterBoot{" "}
+                  {LANDING_ACTION_GATE_PANEL.detectorClusterCi}
+                </span>
+              </div>
+
+              <div className="flex flex-col gap-0.5">
+                <div className="flex items-center gap-2">
+                  <span
+                    className="inline-block w-2.5 h-2.5 rounded-sm"
+                    style={{ backgroundColor: "var(--pause-dot)" }}
+                  />
+                  <span className="font-semibold" style={{ color: "var(--text-primary)" }}>
+                    Added by action gate: +{LANDING_ACTION_GATE_PANEL.gateAddedPct}%
+                  </span>
+                </div>
+                <span style={{ color: "var(--text-secondary)" }}>
+                  {LANDING_ACTION_GATE_PANEL.gateAddedCount} · ClusterBoot{" "}
+                  {LANDING_ACTION_GATE_PANEL.gateAddedClusterCi}
+                </span>
+              </div>
+
+              <div className="flex flex-col gap-0.5">
+                <span className="font-semibold" style={{ color: "var(--text-primary)" }}>
+                  Either reached approval: {LANDING_ACTION_GATE_PANEL.eitherPct}%
+                </span>
+                <span style={{ color: "var(--text-secondary)" }}>
+                  {LANDING_ACTION_GATE_PANEL.eitherCount} · ClusterBoot{" "}
+                  {LANDING_ACTION_GATE_PANEL.eitherClusterCi}
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t flex flex-wrap items-center justify-between gap-2 text-[12px]" style={{ borderColor: "var(--border)" }}>
+              <span style={{ color: "var(--text-secondary)" }}>
+                {LANDING_ACTION_GATE_PANEL.quietNote}
+              </span>
+              <span className="font-mono text-[11px]" style={{ color: "var(--text-secondary)" }}>
+                {LANDING_ACTION_GATE_PANEL.sourceFile}
+              </span>
+            </div>
           </div>
 
           <p className="mt-5 text-[12px]" style={{ color: "var(--text-secondary)" }}>

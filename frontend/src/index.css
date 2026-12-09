@@ -99,19 +99,71 @@ body {
   transform: translateY(0);
 }
 
+/* Sign-in 3D perspective floor & depth chips */
+@keyframes aegis-floor-drift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 40px;
+  }
+}
+
+@keyframes aegis-chip-drift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.92);
+  }
+  18% {
+    opacity: 0.78;
+  }
+  82% {
+    opacity: 0.78;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -48px, 0) scale(1.04);
+  }
+}
+
+.auth-perspective-floor {
+  position: absolute;
+  inset: -10% -25% -35% -25%;
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 40px 40px;
+  transform: perspective(680px) rotateX(64deg);
+  transform-origin: center 65%;
+  -webkit-mask-image: radial-gradient(ellipse 75% 60% at 50% 55%, #000 18%, transparent 82%);
+  mask-image: radial-gradient(ellipse 75% 60% at 50% 55%, #000 18%, transparent 82%);
+  animation: aegis-floor-drift 6s linear infinite;
+}
+
+.auth-depth-chip {
+  animation: aegis-chip-drift 9s linear infinite;
+}
+
+@media (max-width: 767px) {
+  .auth-perspective-floor,
+  .auth-depth-chip {
+    animation: none;
+  }
+}
+
 .btn-aegis-primary {
   background-color: var(--btn-primary-bg);
   color: var(--btn-primary-fg);
   border: 1px solid var(--btn-primary-bg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 var(--btn-primary-inset);
 }
 
 .btn-aegis-primary:hover:not(:disabled) {
-  background-color: #1f1f1f;
+  background-color: var(--btn-primary-hover);
 }
 
 .btn-aegis-primary:active:not(:disabled) {
-  background-color: #000000;
+  background-color: var(--btn-primary-active);
   transform: translateY(0.5px);
 }
 
@@ -123,11 +175,11 @@ body {
 
 .btn-aegis-secondary:hover:not(:disabled) {
   background-color: var(--bg-subtle);
-  border-color: #9ca3af;
+  border-color: var(--btn-secondary-hover-border);
 }
 
 .btn-aegis-secondary:active:not(:disabled) {
-  background-color: #e4e4e7;
+  background-color: var(--btn-secondary-active);
   transform: translateY(0.5px);
 }
 
@@ -137,8 +189,20 @@ body {
   border: 1px solid var(--block-border);
 }
 
+.aegis-row-hover:hover {
+  background-color: var(--row-hover);
+}
+
+body.tab-hidden *,
+body.tab-hidden *::before,
+body.tab-hidden *::after {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .flow-dash {
+  .flow-dash,
+  .auth-perspective-floor,
+  .auth-depth-chip {
     animation: none;
   }
 

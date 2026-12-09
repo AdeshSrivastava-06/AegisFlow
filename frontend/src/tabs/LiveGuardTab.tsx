@@ -458,9 +458,9 @@ export function LiveGuardTab({ selectedAgent, onNotify }: LiveGuardTabProps) {
                   onClick={() => setDecisionFilter(chip.value)}
                   className="focus-ring px-2.5 py-1 text-[12px] font-medium transition-colors duration-150"
                   style={{
-                    backgroundColor: active ? "var(--text-primary)" : "var(--bg-surface)",
-                    color: active ? "#FFFFFF" : "var(--text-secondary)",
-                    border: `1px solid ${active ? "var(--text-primary)" : "var(--border)"}`,
+                    backgroundColor: active ? "var(--btn-primary-bg)" : "var(--bg-surface)",
+                    color: active ? "var(--btn-primary-fg)" : "var(--text-secondary)",
+                    border: `1px solid ${active ? "var(--btn-primary-bg)" : "var(--border)"}`,
                     borderRadius: "var(--radius-control)",
                   }}
                 >
@@ -484,7 +484,7 @@ export function LiveGuardTab({ selectedAgent, onNotify }: LiveGuardTabProps) {
               <React.Fragment key={tr.trace_id}>
                 <tr
                   onClick={() => toggleExpand(tr.trace_id)}
-                  className="border-b cursor-pointer transition-colors duration-150 hover:bg-[#F9FAFB]"
+                  className="aegis-row-hover border-b cursor-pointer transition-colors duration-150"
                   style={{ borderColor: "var(--border)", height: "42px" }}
                 >
                   <td
