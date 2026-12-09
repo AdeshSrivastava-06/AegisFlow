@@ -233,7 +233,14 @@ export function App() {
         {activeTab === "live" && <LiveGuardTab selectedAgent={selectedAgent} onNotify={notify} />}
         {activeTab === "rollback" && <RollbackTab selectedAgent={selectedAgent} onNotify={notify} />}
         {activeTab === "evals" && <EvalsTab />}
-        {activeTab === "keys" && <KeysTestTab />}
+        {activeTab === "keys" && (
+          <KeysTestTab
+            agents={agents}
+            selectedAgent={selectedAgent}
+            onAgentsRefresh={loadShellData}
+            onNotify={notify}
+          />
+        )}
       </AppShell>
     </>
   );

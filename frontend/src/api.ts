@@ -213,6 +213,35 @@ export interface EvalComparisonResponse {
   [key: string]: unknown;
 }
 
+export interface ApiKeyItem {
+  id: string;
+  workspace_id: string;
+  name: string;
+  role: "admin" | "agent";
+  bound_agent_id: string | null;
+  key_prefix: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface ApiKeyCreateResponse extends ApiKeyItem {
+  raw_key: string;
+}
+
+export interface EvaluateResponse {
+  trace_id: string;
+  decision: "ALLOW" | "PAUSE" | "BLOCK";
+  risk_score: number;
+  action_class: string;
+  decided_by: string;
+  triggered_rules: TriggeredRuleItem[];
+  signals: SignalItem[];
+  summary: string;
+  latency_ms: number;
+  approval_id: string | null;
+  is_eval: boolean;
+}
+
 const SESSION_KEY_STORAGE = "aegisflow_admin_key";
 
 export function getStoredAdminKey(): string {
@@ -419,4 +448,59 @@ export const api = {
     const q = version ? `?version=${encodeURIComponent(version)}` : "";
     return request<EvalComparisonResponse>(`/v1/evals/comparison${q}`);
   },
+  createAgent: (body: { agent_id: string; name: string; description?: string }) =>
+    request<AgentItem>("/v1/agents", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  getKeys: () => request<ApiKeyItem[]>("/v1/keys"),
+  createKey: (body: { name: string; role: "admin" | "agent"; bound_agent_id?: string | null }) =>
+    request<ApiKeyCreateResponse>("/v1/keys", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  deactivateKey: (keyId: string) =>
+    request<ApiKeyItem>(`/v1/keys/${encodeURIComponent(keyId)}/deactivate`, {
+      method: "POST",
+    }),
+  evaluateAction: (
+    body: {
+      agent_id: string;
+      action_name: string;
+      payload: Record<string, unknown>;
+      before_state?: Record<string, unknown> | null;
+      chain_id?: string | null;
+      step_index?: number | null;
+      context_text?: string | null;
+    },
+    explicitKey?: string
+  ) =>
+    request<EvaluateResponse>(
+      "/v1/actions/evaluate",
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+      explicitKey
+    ),
+  completeAction: (
+    traceId: string,
+    status: "SUCCESS" | "FAILED",
+    afterState?: Record<string, unknown> | null,
+    explicitKey?: string
+  ) =>
+    request<{ trace_id: string; execution_status: string; rollback_status: string }>(
+      `/v1/actions/${encodeURIComponent(traceId)}/complete`,
+      {
+        method: "POST",
+        body: JSON.stringify({ status, after_state: afterState ?? null }),
+      },
+      explicitKey
+    ),
+  rollbackChainWithKey: (chainId: string, explicitKey?: string) =>
+    request<ChainRollbackResponse>(
+      `/v1/chains/${encodeURIComponent(chainId)}/rollback`,
+      { method: "POST" },
+      explicitKey
+    ),
 };
