@@ -1,6 +1,7 @@
-export function LogoMark({ size = 18 }: { size?: number }) {
+export function LogoMark({ size = 22 }: { size?: number }) {
+  const textSize = Math.max(15, Math.round(size * 0.78));
   return (
-    <span className="inline-flex items-center gap-2 select-none">
+    <span className="inline-flex items-center gap-2.5 select-none">
       <svg
         width={size}
         height={size}
@@ -27,7 +28,7 @@ export function LogoMark({ size = 18 }: { size?: number }) {
       </svg>
       <span
         className="font-semibold tracking-tight"
-        style={{ fontSize: "15px", color: "var(--text-primary)" }}
+        style={{ fontSize: `${textSize}px`, color: "var(--text-primary)" }}
       >
         AegisFlow
       </span>

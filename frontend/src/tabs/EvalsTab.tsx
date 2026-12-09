@@ -83,28 +83,7 @@ export function EvalsTab() {
     evals.find((e) => e.run_type === "system_rollback" || e.run_type === "rollback") || null;
   const latencyRun =
     evals.find((e) => e.run_type === "system_latency" || e.run_type === "latency") || null;
-  const injectionRuns = evals.filter((e) => e.run_type === "injection");
   const actionGateRun = evals.find((e) => e.run_type === "action_gate") || null;
-
-  // Collect detectors not evaluated (one visible line per detector not evaluated)
-  const notEvaluatedDetectors: Array<{ dataset: string; detector: string; reason: string }> = [];
-  for (const run of injectionRuns) {
-    const detectors = run.metrics_json?.detectors;
-    if (detectors && typeof detectors === "object") {
-      for (const [detName, detVal] of Object.entries(detectors as Record<string, unknown>)) {
-        if (detVal && typeof detVal === "object") {
-          const obj = detVal as Record<string, unknown>;
-          if (obj.valid === false) {
-            notEvaluatedDetectors.push({
-              dataset: run.dataset_name,
-              detector: detName,
-              reason: typeof obj.reason === "string" ? obj.reason : "not evaluated",
-            });
-          }
-        }
-      }
-    }
-  }
 
   const v1PerDs = (comparison?.per_dataset || {}) as Record<string, Record<string, unknown>>;
   const v2PerDs = (comparison?.v2_comparison?.per_dataset || {}) as Record<string, Record<string, unknown>>;
@@ -452,25 +431,6 @@ export function EvalsTab() {
               <LabelChip text="95% CI whiskers" />
             </div>
           </div>
-
-          {notEvaluatedDetectors.length > 0 && (
-            <div
-              className="px-4 py-2.5 flex flex-col gap-1 text-[12px]"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                border: "1px solid var(--border)",
-                borderRadius: "var(--radius-panel)",
-                color: "var(--text-secondary)",
-              }}
-            >
-              {notEvaluatedDetectors.map((item, idx) => (
-                <div key={`${item.dataset}-${item.detector}-${idx}`}>
-                  Detector not evaluated: <code className="font-mono">{item.detector}</code> on{" "}
-                  <strong>{item.dataset}</strong> — {item.reason}
-                </div>
-              ))}
-            </div>
-          )}
 
           {datasetKeys.length === 0 ? (
             <div

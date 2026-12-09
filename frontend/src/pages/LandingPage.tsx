@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
@@ -43,6 +43,22 @@ export function LandingPage({
   onSignOut,
 }: LandingPageProps) {
   const [navScrolled, setNavScrolled] = useState(false);
+  const heroRef = useRef<HTMLElement | null>(null);
+
+  function handleHeroMouseMove(e: React.MouseEvent<HTMLElement>) {
+    if (!heroRef.current) return;
+    if (window.innerWidth < 768) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const rect = heroRef.current.getBoundingClientRect();
+    heroRef.current.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+    heroRef.current.style.setProperty("--my", `${e.clientY - rect.top}px`);
+  }
+
+  function handleHeroMouseLeave() {
+    if (!heroRef.current) return;
+    heroRef.current.style.setProperty("--mx", "-999px");
+    heroRef.current.style.setProperty("--my", "-999px");
+  }
 
   useEffect(() => {
     const onScroll = () => {
@@ -163,10 +179,14 @@ export function LandingPage({
 
       {/* Band 1: Hero (#FAFAFA) */}
       <section
+        ref={heroRef}
+        onMouseMove={handleHeroMouseMove}
+        onMouseLeave={handleHeroMouseLeave}
         className="relative overflow-hidden border-b"
         style={{ backgroundColor: "var(--bg-page)", borderColor: "var(--border)" }}
       >
         <div className="hero-grid-bg pointer-events-none absolute inset-0" aria-hidden="true" />
+        <div className="hero-grid-hover pointer-events-none absolute inset-0" aria-hidden="true" />
 
         <div className="relative landing-container pt-12 pb-16 sm:pt-16 lg:pt-24 lg:pb-24">
           {/* Two-column Hero on 1024px+ */}

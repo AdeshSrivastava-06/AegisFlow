@@ -72,7 +72,8 @@
   --text-muted: 12px;
 
   /* Grid backdrop */
-  --grid-line: rgba(10, 10, 10, 0.05);
+  --grid-line: rgba(10, 10, 10, 0.20);
+  --grid-line-hover: rgba(59, 91, 204, 0.55);
   --grid-size: 28px;
 
   /* Elevation (popovers & modal only) */
@@ -127,6 +128,7 @@
   --diff-after-bg: rgba(34, 197, 94, 0.08);
   --diff-after-border: rgba(34, 197, 94, 0.25);
 
-  --grid-line: rgba(255, 255, 255, 0.05);
+  --grid-line: rgba(255, 255, 255, 0.08);
+  --grid-line-hover: rgba(107, 138, 253, 0.36);
   --shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
